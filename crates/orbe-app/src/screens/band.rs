@@ -170,7 +170,19 @@ pub fn draw(app: &App, ui: &mut Ui, meta: &mut Meta) {
         ));
     }
 
+    let updating = app
+        .band
+        .as_ref()
+        .is_some_and(|b| matches!(b.kind, BandKind::Download | BandKind::Install));
     let message = app.band.as_ref().map(|b| {
+        match (&b.kind, &app.update.found) {
+            (BandKind::Download, Some(r)) => {
+                let percent = (app.update.progress() * 100.0) as u32;
+                return msg::downloading(r.version, percent);
+            }
+            (BandKind::Download | BandKind::Install, _) => return msg::restarting().into(),
+            _ => {}
+        }
         if let Some(s) = app.setup.as_ref().filter(|_| b.kind == BandKind::Setup) {
             return msg::scan_count(s.read().len(), LauncherId::ALL.len());
         }
@@ -191,6 +203,20 @@ pub fn draw(app: &App, ui: &mut Ui, meta: &mut Meta) {
             strip
         };
         ui.text(Text::new(message, at, tk::TEXT_XL).center().outline());
+        // Enquanto descarrega, dito por baixo que o Orbe vai reiniciar.
+        if updating
+            && app
+                .band
+                .as_ref()
+                .is_some_and(|b| b.kind == BandKind::Download)
+        {
+            let under = rect(0.0, y + h / 2.0 + 14.0, w, 24.0);
+            ui.text(
+                Text::new(msg::update_restarts(), under, tk::TEXT_M)
+                    .center()
+                    .outline(),
+            );
+        }
     }
     if let Some((band, s)) = scan {
         slots(app, ui, band, s, y + h / 2.0 + 20.0);
@@ -199,13 +225,17 @@ pub fn draw(app: &App, ui: &mut Ui, meta: &mut Meta) {
     ui.fill(rect(0.0, y - 2.0, w, 2.0), rgba(0xdffbff, open));
     ui.fill(rect(0.0, y + h, w, 2.0), rgba(0xdffbff, open));
 
-    if app.band.is_some() {
+    if let Some(band) = &app.band {
         let track = rect(0.0, y + h + 2.0, w, 6.0);
         ui.fill(track, rgba(0x0a1e46, 0.55));
         ui.fill(
             rect(0.0, track.y, w * app.band_progress(), 6.0),
             th.progress,
         );
+        // A meio da troca do programa ja nao se desiste.
+        if band.kind == BandKind::Install {
+            return;
+        }
         let bw = button_width(ui, msg::cancel());
         // Dentro da faixa, a direita.
         let b = rect(
@@ -238,6 +268,8 @@ pub fn draw(app: &App, ui: &mut Ui, meta: &mut Meta) {
             } else {
                 msg::loading_desc()
             }
+        } else if updating {
+            ""
         } else {
             msg::cancel_desc()
         };

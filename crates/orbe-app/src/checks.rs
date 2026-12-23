@@ -2,12 +2,14 @@
 //! que so se via a olho: foco, rolagem, a moldura do conteudo e o rodape.
 
 use std::sync::OnceLock;
+use std::time::Duration;
 
 use orbe_core::LauncherId;
+use orbe_core::update::{Release, UpdateError, Version};
 use ttf_parser::Face as Font;
 
 use crate::action::{Action, Section, View};
-use crate::app::{Anim, App, Dialog, Screen};
+use crate::app::{Anim, App, BandKind, Dialog, Screen};
 use crate::autostart;
 use crate::commands::{self, Cmd, Confirm};
 use crate::data::{Persist, Source};
@@ -150,6 +152,14 @@ enum Place {
     Rename,
     Name,
     Setup(Step),
+    /// Com uma versao nova achada.
+    HomeUpdate,
+    SettingsUpdate,
+    NoticesUpdate,
+    Update,
+    UpdateByHand,
+    Downloading,
+    Installing,
 }
 
 fn places() -> Vec<Place> {
@@ -182,7 +192,21 @@ fn places() -> Vec<Place> {
         Step::Launchers,
     ];
     all.extend(steps.map(Place::Setup));
+    all.extend([
+        Place::HomeUpdate,
+        Place::SettingsUpdate,
+        Place::NoticesUpdate,
+        Place::Update,
+        Place::UpdateByHand,
+        Place::Downloading,
+        Place::Installing,
+    ]);
     all
+}
+
+/// Uma versao nova achada.
+fn found(app: &mut App) {
+    app.update.found = Some(Release::sample(Version(9, 9, 9), 1000));
 }
 
 fn open(place: Place, fake: usize) -> App {
@@ -204,6 +228,9 @@ fn open(place: Place, fake: usize) -> App {
             | Place::AddGame
             | Place::Rename
             | Place::Name
+            | Place::NoticesUpdate
+            | Place::Update
+            | Place::UpdateByHand
     ) {
         app.view = View::Biblioteca;
     }
@@ -245,6 +272,35 @@ fn open(place: Place, fake: usize) -> App {
         Place::AddGame => app.open_form(None),
         Place::Rename => app.open_dialog(Dialog::Rename(first), true),
         Place::Name => app.open_dialog(Dialog::Name, true),
+        Place::HomeUpdate => {
+            found(&mut app);
+            app.view = View::Inicio;
+        }
+        Place::SettingsUpdate => {
+            found(&mut app);
+            app.view = View::Ajustes;
+            app.section = Section::Geral;
+        }
+        Place::NoticesUpdate => {
+            found(&mut app);
+            app.open_dialog(Dialog::Notices, true);
+        }
+        Place::Update => {
+            found(&mut app);
+            app.open_dialog(Dialog::Update, true);
+        }
+        Place::UpdateByHand => app.open_dialog(Dialog::UpdateByHand, true),
+        Place::Downloading | Place::Installing => {
+            found(&mut app);
+            app.view = View::Ajustes;
+            app.open_band(BandKind::Download, Vec::new(), Duration::ZERO);
+            app.update.set_received(450);
+            if matches!(place, Place::Installing)
+                && let Some(b) = &mut app.band
+            {
+                b.kind = BandKind::Install;
+            }
+        }
         Place::Setup(step) => {
             app.screen = Screen::Setup;
             let mut setup = Setup::new(&app.settings, false);
@@ -580,7 +636,7 @@ fn text_and_buttons_use_the_tokens() {
         // Estes tem a marca, o nome do destaque e o banner, a escala do espaco.
         if matches!(
             place,
-            Place::Login | Place::Home | Place::EmptyHome | Place::Setup(_)
+            Place::Login | Place::Home | Place::EmptyHome | Place::HomeUpdate | Place::Setup(_)
         ) {
             continue;
         }
@@ -779,4 +835,144 @@ fn a_settings_block_is_never_left_without_its_name() {
             }
         }
     }
+}
+
+#[test]
+fn the_update_notice_leads_to_a_dialog_that_installs_only_on_request() {
+    let mut app = open(Place::HomeUpdate, 0);
+    let area = AREAS[0];
+    render(&mut app, area);
+    // O aviso esta na faixa e abre a janela.
+    assert_eq!(app.shown_notice().expect("aviso").id, "update:9.9.9");
+    assert_eq!(hit(&app, "tktext").action, Action::Update);
+    assert_eq!(hit(&app, "tkinfo").action, Action::Update);
+    app.ask_update();
+    render(&mut app, area);
+    assert_eq!(app.dialog, Some(Dialog::Update));
+    // Um Enter sem mexer no foco nao instala.
+    assert_eq!(app.focus, "dlg:nao");
+    assert_eq!(hit(&app, "dlg:sim").action, Action::Confirm);
+    // Com a seta chega-se ao "Atualizar", e de volta.
+    app.move_focus(Dir::Left);
+    assert_eq!(app.focus, "dlg:sim");
+    app.move_focus(Dir::Right);
+    assert_eq!(app.focus, "dlg:nao");
+    app.back();
+    assert_eq!(app.dialog, None);
+}
+
+#[test]
+fn a_dismissed_version_leaves_the_notices_but_settings_still_offer_it() {
+    let mut app = open(Place::NoticesUpdate, 0);
+    let area = AREAS[0];
+    render(&mut app, area);
+    assert_eq!(hit(&app, "ntup").action, Action::Update);
+    app.dismiss(vec!["update:9.9.9".into()]);
+    assert!(app.notices().iter().all(|n| !n.id.starts_with("update:")));
+    // A mesma versao, outra vez achada, continua dispensada; a seguinte nao.
+    app.checked(Ok(Some(Release::sample(Version(9, 9, 9), 1000))));
+    assert!(app.notices().iter().all(|n| !n.id.starts_with("update:")));
+    app.checked(Ok(Some(Release::sample(Version(10, 0, 0), 1000))));
+    assert_eq!(app.notices()[0].id, "update:10.0.0");
+    // Pedida nos ajustes, abre a janela.
+    app.close_dialog();
+    app.view = View::Ajustes;
+    render(&mut app, area);
+    app.check_answer(Ok(Some(Release::sample(Version(9, 9, 9), 1000))));
+    assert_eq!(app.dialog, Some(Dialog::Update));
+}
+
+#[test]
+fn a_check_asked_for_says_what_it_found_and_an_automatic_one_is_silent() {
+    for lang in Lang::ALL {
+        i18n::set_lang(lang);
+        let mut app = open(Place::Settings(Section::Geral), 0);
+        i18n::set_lang(lang);
+        app.checked(Err(UpdateError::Offline("x".into())));
+        app.checked(Ok(None));
+        assert_eq!(
+            (app.dialog.clone(), app.toast.clone().map(|t| t.0)),
+            (None, None)
+        );
+        for (answer, word) in [
+            (Ok(None), msg::up_to_date()),
+            (Err(UpdateError::Offline("x".into())), msg::no_connection()),
+            (Err(UpdateError::Server(403)), msg::check_failed()),
+        ] {
+            app.check_answer(answer);
+            assert_eq!(app.dialog, Some(Dialog::Message(word.into())), "{lang:?}");
+            app.close_dialog();
+        }
+        // Ja noutro ecra: so no rodape.
+        app.view = View::Biblioteca;
+        app.check_answer(Ok(None));
+        assert_eq!(app.dialog, None);
+        assert_eq!(
+            app.toast.take().map(|t| t.0),
+            Some(msg::up_to_date().to_string())
+        );
+    }
+}
+
+#[test]
+fn the_download_can_be_cancelled_and_the_swap_cannot() {
+    for area in AREAS {
+        let mut app = open(Place::Downloading, 0);
+        render(&mut app, area);
+        assert_eq!(app.focus, "bcancel");
+        assert!((app.band_progress() - 0.45).abs() < 0.001);
+        app.back();
+        assert!(app.band.is_none());
+
+        let mut app = open(Place::Installing, 0);
+        render(&mut app, area);
+        assert!(app.hits.iter().all(|h| h.key != "bcancel"));
+        app.back();
+        assert!(app.band.is_some());
+        let hints = commands::hints(&hint_ctx(&app, &app.hits, &app.focus));
+        // Os botoes de som ficam; o que nao pode haver e um "Cancelar".
+        assert!(hints.iter().all(|h| h.cmd != Cmd::Back), "{hints:?}");
+    }
+}
+
+#[test]
+fn the_version_row_offers_the_check_and_stays_on_the_sheet() {
+    for lang in Lang::ALL {
+        for area in AREAS {
+            let mut app = open(Place::Settings(Section::Geral), 0);
+            i18n::set_lang(lang);
+            app.focus = "set:versao".into();
+            app.reveal_pending = true;
+            render(&mut app, area);
+            app.reveal();
+            let shot = render(&mut app, area);
+            let h = hit(&app, "set:versao");
+            assert_eq!(h.action, Action::CheckUpdate);
+            assert_eq!(h.label, Some(msg::check_update()));
+            let button = shot
+                .texts
+                .iter()
+                .find(|t| {
+                    t.0.starts_with(msg::check_update().chars().next().unwrap())
+                        && t.2.y >= h.r.y - 2.0
+                        && t.2.bottom() <= h.r.bottom() + 2.0
+                        && t.2.x > h.r.x + 100.0
+                })
+                .unwrap_or_else(|| panic!("{lang:?} {area:?}: sem botao"));
+            assert!(button.2.right() <= h.r.right() + 0.5, "{lang:?} {area:?}");
+        }
+    }
+}
+
+#[test]
+fn nothing_is_looked_for_on_its_own_without_the_settings() {
+    let mut app = open(Place::Home, 0);
+    app.update.endpoint = Some(orbe_core::update::Endpoint::github());
+    // Como o programa fica quando a base de dados nao abre.
+    assert!(!app.update.automatic && app.settings.check_updates);
+    assert!(!app.wants_check());
+    app.update.automatic = true;
+    assert!(app.wants_check());
+    app.settings.check_updates = false;
+    assert!(!app.wants_check());
 }

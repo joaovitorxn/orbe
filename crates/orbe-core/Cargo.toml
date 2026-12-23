@@ -4,7 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# Atualizar a partir de um servidor local (so para testes).
+update-test = []
+
 [dependencies]
+crc32fast = "1"
+miniz_oxide = "0.9"
 roxmltree = "0.21"
 rusqlite = { version = "0.40", features = ["backup", "bundled"] }
 serde = { version = "1", features = ["derive"] }
@@ -18,6 +24,9 @@ features = [
     "ApplicationModel_Core",
     "Management_Deployment",
     "Win32_Foundation",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_Storage_Packaging_Appx",
     "Win32_System_Com",

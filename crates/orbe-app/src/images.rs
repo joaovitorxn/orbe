@@ -308,7 +308,8 @@ fn source(src: &Path, w: u32, h: u32) -> Option<RgbaImage> {
     Some(img.to_rgba8())
 }
 
-/// Corta ao centro para a proporcao pedida e reduz.
+/// Corta para a proporcao pedida e reduz. Corta ao centro, menos nas faixas
+/// (mais de 4:1), que sobem um pouco: a arte tem as cabecas acima do meio.
 fn cover(img: &RgbaImage, w: u32, h: u32) -> RgbaImage {
     let (sw, sh) = img.dimensions();
     let (w, h) = (w.clamp(1, 2048), h.clamp(1, 2048));
@@ -323,7 +324,12 @@ fn cover(img: &RgbaImage, w: u32, h: u32) -> RgbaImage {
             ((u64::from(sw) * u64::from(h)) / u64::from(w)).max(1) as u32,
         )
     };
-    let part = crop_imm(img, (sw - cw) / 2, (sh - ch) / 2, cw, ch);
+    let top = if w > 4 * h {
+        (u64::from(sh - ch) * 3 / 10) as u32
+    } else {
+        (sh - ch) / 2
+    };
+    let part = crop_imm(img, (sw - cw) / 2, top, cw, ch);
     resize(&*part, w, h, FilterType::Triangle)
 }
 
@@ -558,6 +564,16 @@ mod tests {
         let img = RgbaImage::new(460, 215);
         assert_eq!(cover(&img, 100, 100).dimensions(), (100, 100));
         assert_eq!(cover(&img, 160, 90).dimensions(), (160, 90));
+    }
+
+    #[test]
+    fn only_wide_strips_are_cut_above_the_middle() {
+        // Cada linha com o seu numero: o que fica diz de onde se cortou.
+        let img = RgbaImage::from_fn(100, 210, |_, y| image::Rgba([y as u8, 0, 0, 255]));
+        let top = |w, h| cover(&img, w, h).get_pixel(0, 0).0[0];
+        assert_eq!(top(100, 10), 60);
+        assert_eq!(top(100, 50), 80);
+        assert_eq!(top(100, 210), 0);
     }
 
     #[test]

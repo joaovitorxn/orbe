@@ -2,7 +2,7 @@
 
 use super::{Meta, ease};
 use crate::action::{Action, Field};
-use crate::app::{App, Dialog};
+use crate::app::{App, Dialog, UPDATE};
 use crate::cover;
 use crate::form::Cover;
 use crate::geom::{Rect, rect};
@@ -104,6 +104,15 @@ pub fn draw(app: &App, ui: &mut Ui, meta: &mut Meta) {
                 1,
             );
         }
+        Dialog::Update => update(app, ui, meta),
+        Dialog::UpdateByHand => balloon(
+            ui,
+            meta,
+            msg::update_read_only(),
+            msg::open_page(),
+            Some(msg::cancel()),
+            1,
+        ),
         Dialog::MissingGame(_) => balloon(
             ui,
             meta,
@@ -157,6 +166,47 @@ fn balloon(
         }
         .into(),
     );
+}
+
+/// A versao nova: o que ha, o que se instala e que o Orbe reinicia.
+fn update(app: &App, ui: &mut Ui, meta: &mut Meta) {
+    let Some(release) = &app.update.found else {
+        return;
+    };
+    const LINE: f32 = 20.0;
+    let width = tk::WIN_M.min(ui.w - 40.0);
+    let room = width - 2.0 * tk::MARGIN - 16.0;
+    let mut lines = vec![
+        msg::installed_version(app.update.current),
+        msg::new_version(release.version),
+    ];
+    lines.extend(wrap(msg::update_restarts(), room, |s| {
+        ui.measure(s, tk::TEXT_M, Face::Extra, 0.02)
+    }));
+    let frame = tk::MARGIN_TOP + tk::TITLE_H + tk::TITLE_GAP + tk::BUTTON_H + tk::GAP + tk::MARGIN;
+    let win = centered(ui, width, frame + LINE * lines.len() as f32 + tk::GAP);
+    window(ui, win);
+    let c = inner(win);
+    title(ui, c, msg::update_title(), None);
+    let mut y = c.y + tk::TITLE_H + tk::TITLE_GAP;
+    for (i, line) in lines.into_iter().enumerate() {
+        // O aviso de que reinicia fica um pouco afastado das versoes.
+        if i == 2 {
+            y += tk::GAP;
+        }
+        ui.text(Text::new(line, rect(c.x + 8.0, y, room, LINE), tk::TEXT_M).fit());
+        y += LINE;
+    }
+    buttons(
+        ui,
+        win,
+        vec![
+            ("dlg:sim", msg::update_now(), Action::Confirm, "", false),
+            ("dlg:nao", msg::later(), Action::CloseDialog, "", false),
+        ],
+    );
+    // Um Enter a mais nunca instala nada.
+    meta.default_key = Some("dlg:nao".into());
 }
 
 fn details(app: &App, ui: &mut Ui, meta: &mut Meta, key: &str) {
@@ -689,6 +739,20 @@ fn notices(app: &App, ui: &mut Ui, meta: &mut Meta) {
             ui.launcher(l, rect(c.x + 8.0, y + (tk::ROW - side) / 2.0, side, side));
         }
         let h = tall(lines.len());
+        if id.starts_with(UPDATE) {
+            let at = rect(c.x + 2.0, y + 2.0, room + 34.0, h - 4.0);
+            if ui.focused("ntup") {
+                let th = ui.theme;
+                ui.quad(at, selection(&th).radius(at.h.min(tk::ROW) / 2.0));
+            }
+            ui.hit(
+                "ntup",
+                Shape::round(at, at.h / 2.0),
+                Action::Update,
+                msg::see_update_desc(),
+                Kind::Other,
+            );
+        }
         for (j, line) in lines.into_iter().enumerate() {
             let at = rect(c.x + 36.0, y + j as f32 * LINE, room, tk::ROW);
             ui.text(Text::new(line, at, tk::TEXT_S));

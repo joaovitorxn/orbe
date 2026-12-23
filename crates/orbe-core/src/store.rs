@@ -226,6 +226,14 @@ impl Store {
         Ok(())
     }
 
+    /// Como se uma versao mais nova tivesse mudado o esquema (testes da atualizacao).
+    #[cfg(any(test, debug_assertions, feature = "update-test"))]
+    pub fn pretend_newer_schema(&self) -> Result<(), StoreError> {
+        self.connection()
+            .pragma_update(None, "user_version", SCHEMA + 1)?;
+        Ok(())
+    }
+
     /// Os jogos juntados a mao, pela ordem em que entraram.
     pub fn added_games(&self) -> Result<Vec<AddedGame>, StoreError> {
         let connection = self.connection();

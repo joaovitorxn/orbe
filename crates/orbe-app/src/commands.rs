@@ -68,7 +68,10 @@ pub enum Back {
 }
 
 pub fn back(c: &Ctx) -> Back {
-    if c.band.is_some() {
+    if c.band == Some(&BandKind::Install) {
+        // A meio da troca do programa ja nao se desiste.
+        Back::None
+    } else if c.band.is_some() {
         Back::CancelBand
     } else if c.osk {
         Back::CancelKeyboard
@@ -191,9 +194,8 @@ pub fn confirm(c: &Ctx) -> Confirm {
     // Na procura da configuracao, confirmar passa a espera; cancelar e com "voltar".
     if c.band == Some(&BandKind::Setup) && !c.osk && c.dialog.is_none() {
         Confirm::SkipBand
-    } else if let Some(kind) = c.band
+    } else if let Some(BandKind::Login | BandKind::Launch | BandKind::Setup) = c.band
         && c.focus != "bcancel"
-        && *kind != BandKind::Rescan
     {
         Confirm::SkipBand
     } else if c.band.is_none() && !c.osk && on_field(c) {
@@ -218,6 +220,8 @@ fn word(c: &Ctx) -> Option<&'static str> {
     let generic = match action {
         Action::None | Action::Slide(_) => return None,
         Action::Enter => msg::enter(),
+        Action::Update => msg::open(),
+        Action::CheckUpdate => msg::check_update(),
         Action::LoginSettings | Action::Notices => msg::open(),
         Action::Dismiss(_) => msg::dismiss(),
         Action::DismissAll => msg::clear(),

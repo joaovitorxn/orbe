@@ -4,7 +4,7 @@ use super::backdrop::sphere;
 use super::chrome::FOOT;
 use super::{Meta, ease};
 use crate::action::{Action, View};
-use crate::app::App;
+use crate::app::{App, UPDATE};
 use crate::cover;
 use crate::geom::{Rect, rect};
 use crate::i18n::strings as msg;
@@ -254,14 +254,20 @@ fn ticker(app: &App, ui: &mut Ui) {
         ui.quad(lit, selection(&th).radius(lit.h / 2.0));
     }
     ui.text(Text::new(notice.text.clone(), body, tk::TEXT_S).fit());
+    // O aviso da versao nova abre logo a sua janela.
+    let (open, desc) = if notice.id.starts_with(UPDATE) {
+        (Action::Update, msg::see_update_desc())
+    } else {
+        (Action::Notices, msg::see_notices_desc())
+    };
     ui.hit(
         "tktext",
         Shape::round(lit, lit.h / 2.0).reach(2.0),
-        Action::Notices,
-        msg::see_notices_desc(),
+        open.clone(),
+        desc,
         Kind::Other,
     );
-    nbtn(ui, "tkinfo", info, Action::Notices, msg::see_notices_desc());
+    nbtn(ui, "tkinfo", info, open, desc);
     ui.text(Text::new("i", info, tk::TEXT_S).color(white()).center());
     let dismiss = Action::Dismiss(notice.id);
     nbtn(ui, "tkx", close, dismiss, msg::dismiss_desc());

@@ -105,6 +105,7 @@ fn value(app: &App, setting: Setting) -> Value {
         Setting::OnExit => choice(s.on_exit.label()),
         Setting::ConfirmQuit => on(s.confirm_quit),
         Setting::Clock => choice(s.clock.label()),
+        Setting::CheckUpdates => on(s.check_updates),
         Setting::Language => choice(match s.language {
             i18n::Choice::Auto => msg::automatic(),
             i18n::Choice::Fixed(l) => l.own_name(),
@@ -465,6 +466,50 @@ fn row_button(ui: &mut Ui, r: Rect, label: &str) -> Rect {
     b
 }
 
+/// A versao e, ao lado, o botao que procura uma nova.
+fn version_row(app: &App, ui: &mut Ui, r: Rect) {
+    let label = if app.update.checking {
+        msg::checking_update()
+    } else {
+        msg::check_update()
+    };
+    line(
+        ui,
+        "set:versao",
+        r,
+        msg::version(),
+        Action::CheckUpdate,
+        msg::check_update_desc(),
+    );
+    if let Some(h) = ui.last_hit() {
+        h.label = Some(label);
+    }
+    let c = cols(r.w, ui.column);
+    let version = env!("CARGO_PKG_VERSION");
+    let wide = ui.measure(version, tk::TEXT_M, Face::Extra, 0.02) + 2.0;
+    ui.text(Text::new(
+        version,
+        rect(r.x + c.control, r.y, wide, LINE),
+        tk::TEXT_M,
+    ));
+    let t = ui.theme;
+    let x = r.x + c.control + wide + tk::GAP;
+    let w = button_width(ui, label).min(r.right() - x - 2.0);
+    let h = tk::BUTTON_ROW_H;
+    let b = rect(x, r.y + (LINE - h) / 2.0, w, h);
+    ui.quad(
+        b,
+        gel(&t).radius(h / 2.0).border(tk::B_CONTROL, t.button_rim),
+    );
+    ui.text(
+        Text::new(label, b.pad(8.0, 0.0, 8.0, 0.0), tk::TEXT_S)
+            .center()
+            .color(t.button_text)
+            .drop(1.0, rgba(0x0c1838, 0.9))
+            .fit(),
+    );
+}
+
 /// A altura da linha `i` da folha.
 fn tall(list: &[Row], i: usize, width: f32) -> f32 {
     match list[i] {
@@ -640,10 +685,7 @@ pub fn draw(app: &App, ui: &mut Ui, meta: &mut Meta) {
                     h.label = Some(msg::open());
                 }
             }
-            Row::Version => {
-                label_text(ui, r, cols(r.w, ui.column), msg::version());
-                value_text(ui, r, env!("CARGO_PKG_VERSION").into());
-            }
+            Row::Version => version_row(app, ui, r),
             Row::Reset => {
                 ui.hit(
                     "set:padrao",

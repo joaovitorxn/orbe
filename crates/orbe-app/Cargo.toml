@@ -13,7 +13,7 @@ embed-resource = "3"
 
 [features]
 # Entrada roteirizada e captura da propria janela (sempre ligado em debug).
-script = []
+script = ["orbe-core/update-test"]
 
 [dependencies]
 orbe-core = { path = "../orbe-core" }
@@ -49,4 +49,5 @@ windows-sys = { version = "0.61", features = [
 
 
 [dev-dependencies]
+orbe-core = { path = "../orbe-core", features = ["update-test"] }
 ttf-parser = "0.25"

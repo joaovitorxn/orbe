@@ -164,6 +164,9 @@ pub enum Action {
     Feature(String),
     Tick,
     Notices,
+    /// A janela "Atualizacao" da versao nova.
+    Update,
+    CheckUpdate,
     Section(Section),
     /// Uma linha de ajuste: Enter ou clique passam ao valor seguinte (a dar a volta).
     Cycle(Setting),

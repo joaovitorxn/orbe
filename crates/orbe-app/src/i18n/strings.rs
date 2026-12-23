@@ -426,9 +426,36 @@ texts! {
     title_bar_desc, "context": ["Barra do Orbe ou do Windows.", "Orbe's bar or the Windows one.", "La barra de Orbe o la de Windows.", "OrbeかWindowsのバー。", "Orbe 또는 Windows 제목 표시줄.", "使用 Orbe 或 Windows 的标题栏。"];
     image_files, "file window filter": ["Imagens", "Images", "Imágenes", "画像", "이미지", "图片"];
     program_files, "file window filter": ["Programas e atalhos", "Programs and shortcuts", "Programas y accesos directos", "プログラムとショートカット", "프로그램 및 바로 가기", "程序和快捷方式"];
+
+    // Atualizacao
+    update_title, "window title": ["Atualização", "Update", "Actualización", "アップデート", "업데이트", "更新"];
+    update_now, "button: download, install and restart": ["Atualizar", "Update", "Actualizar", "更新する", "업데이트", "更新"];
+    later, "button": ["Depois", "Later", "Después", "後で", "나중에", "以后"];
+    update_restarts, "update dialog and progress": ["O Orbe reinicia ao terminar.", "Orbe will restart when done.", "Orbe se reiniciará al terminar.", "完了後にOrbeが再起動します。", "완료되면 Orbe가 다시 시작됩니다.", "完成后 Orbe 将重启。"];
+    restarting, "progress": ["Reiniciando o Orbe…", "Restarting Orbe…", "Reiniciando Orbe…", "Orbeを再起動中…", "Orbe를 다시 시작하는 중…", "正在重启 Orbe…"];
+    see_update_desc, "context: update notice": ["Ver a atualização.", "View the update.", "Ver la actualización.", "アップデートを見る。", "업데이트 보기.", "查看更新。"];
+    check_updates, "setting": ["Ver atualizações ao abrir", "Check updates on startup", "Actualizaciones al abrir", "起動時に更新を確認", "실행 시 업데이트 확인", "启动时检查更新"];
+    check_updates_desc, "context": ["Consultar o GitHub ao abrir.", "Asks GitHub when Orbe opens.", "Consulta GitHub al abrir.", "起動時にGitHubで確認。", "실행할 때 GitHub에서 확인.", "打开时向 GitHub 查询。"];
+    check_update, "button": ["Procurar atualização", "Check for update", "Buscar actualización", "更新を確認", "업데이트 확인", "检查更新"];
+    checking_update, "button while checking": ["Procurando…", "Checking…", "Buscando…", "確認中…", "확인 중…", "检查中…"];
+    check_update_desc, "context": ["Ver se há versão nova.", "Look for a new version.", "Ver si hay una versión nueva.", "新しいバージョンを確認。", "새 버전이 있는지 확인.", "查看是否有新版本。"];
+    up_to_date, "message": ["O Orbe já está atualizado.", "Orbe is up to date.", "Orbe está al día.", "Orbeは最新です。", "Orbe는 최신 버전입니다.", "Orbe 已是最新版本。"];
+    no_connection, "message": ["Sem conexão.", "No connection.", "Sin conexión.", "接続できません。", "연결할 수 없습니다.", "无法连接网络。"];
+    check_failed, "message": ["Não foi possível verificar agora.", "Could not check right now.", "No se pudo comprobar ahora.", "今は確認できません。", "지금은 확인할 수 없습니다.", "暂时无法检查。"];
+    demo_no_updates, "message": ["A demonstração não usa a rede.", "The demo does not use the network.", "La demostración no usa la red.", "デモはネットワークを使いません。", "데모는 네트워크를 사용하지 않습니다.", "演示模式不使用网络。"];
+    update_game_running, "message": ["Termine o jogo antes.", "Finish your game first.", "Termina el juego primero.", "先にゲームを終了してください。", "먼저 게임을 종료하세요.", "请先结束游戏。"];
+    update_read_only, "question balloon": ["O Orbe não pode gravar nesta pasta. Baixe a versão nova pela página.", "Orbe cannot write to this folder. Get the new version from the page.", "Orbe no puede escribir en esta carpeta. Descarga la versión nueva desde la página.", "このフォルダーには書き込めません。ページから新しいバージョンを入手してください。", "이 폴더에 쓸 수 없습니다. 페이지에서 새 버전을 받으세요.", "无法写入此文件夹。请从网页下载新版本。"];
+    open_page, "button": ["Abrir página", "Open page", "Abrir página", "ページを開く", "페이지 열기", "打开网页"];
+    download_failed, "message": ["Não foi possível baixar. Nada mudou.", "Download failed. Nothing changed.", "No se pudo descargar. No cambió nada.", "ダウンロードできません。何も変更していません。", "다운로드하지 못했습니다. 변경된 것은 없습니다.", "下载失败，未做任何更改。"];
+    verify_failed, "message": ["O download não passou na verificação. Nada mudou.", "The download failed verification. Nothing changed.", "La descarga no pasó la verificación. No cambió nada.", "ダウンロードの検証に失敗しました。何も変更していません。", "다운로드 검증에 실패했습니다. 변경된 것은 없습니다.", "下载内容校验失败，未做任何更改。"];
 }
 
 templates! {
+    update_available(version), "notice": ["Orbe {version} disponível", "Orbe {version} is available", "Orbe {version} disponible", "Orbe {version} が利用できます", "Orbe {version} 사용 가능", "Orbe {version} 可用"];
+    installed_version(version), "update dialog": ["Versão instalada: {version}", "Installed version: {version}", "Versión instalada: {version}", "現在のバージョン: {version}", "설치된 버전: {version}", "当前版本：{version}"];
+    new_version(version), "update dialog": ["Versão nova: {version}", "New version: {version}", "Versión nueva: {version}", "新しいバージョン: {version}", "새 버전: {version}", "新版本：{version}"];
+    downloading(version, percent), "progress": ["Baixando {version}: {percent}%", "Downloading {version}: {percent}%", "Descargando {version}: {percent}%", "{version} をダウンロード中: {percent}%", "{version} 다운로드 중: {percent}%", "正在下载 {version}：{percent}%"];
+    update_failed(version), "message": ["A atualização falhou; o Orbe continua na versão {version}.", "The update failed; Orbe stays on version {version}.", "La actualización falló; Orbe sigue en la versión {version}.", "更新に失敗しました。バージョン{version}のままです。", "업데이트에 실패했습니다. Orbe는 {version} 버전 그대로입니다.", "更新失败，Orbe 仍为 {version} 版本。"];
     // Frases com parametros. `launcher` leva o artigo so em portugues.
     order_is(value), "context: sort button": ["Ordem: {value}.", "Order: {value}.", "Orden: {value}.", "並び順: {value}。", "정렬: {value}.", "排序：{value}。"];
     search_title(query), "library title while searching": ["Busca: {query}", "Search: {query}", "Búsqueda: {query}", "検索: {query}", "검색: {query}", "搜索：{query}"];

@@ -40,6 +40,7 @@ use crate::theme::{self, Theme};
 use crate::times::FrameTimes;
 use crate::titlebar;
 use crate::ui::{Hit, Layer};
+use crate::update::Updates;
 use crate::volume::{self, Arrow, Channel};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +77,10 @@ pub enum Dialog {
     RemoveGame(String),
     /// O ficheiro de um jogo juntado ja la nao esta.
     MissingGame(String),
+    /// A versao nova: instalar agora ou depois.
+    Update,
+    /// Nao se pode escrever na pasta do programa: atualizar a mao.
+    UpdateByHand,
 }
 
 impl Dialog {
@@ -94,6 +99,10 @@ pub enum BandKind {
     Launch,
     /// A procura da configuracao inicial.
     Setup,
+    /// A descarregar uma versao nova.
+    Download,
+    /// A trocar o programa; ja nao se cancela.
+    Install,
 }
 
 pub struct Band {
@@ -102,6 +111,13 @@ pub struct Band {
     pub min: Duration,
     pub messages: Vec<String>,
     opener: String,
+}
+
+impl Band {
+    /// O alvo que tinha o foco quando a faixa abriu.
+    pub fn opener(&self) -> &str {
+        &self.opener
+    }
 }
 
 pub struct Playing {
@@ -152,6 +168,8 @@ pub struct Notice {
 /// O aviso de que se esta a procurar; dispensa-lo vale so para essa procura.
 const SCANNING: &str = "scan";
 const DISMISSED: &str = "dismissed";
+/// O principio do aviso de uma versao nova; a seguir vai a versao.
+pub const UPDATE: &str = "update:";
 /// A faixa fecha-se (ou abre-se) neste tempo.
 const STRIP_TIME: f32 = crate::tokens::T_FAST;
 
@@ -173,6 +191,7 @@ pub struct App {
     pub persist: Persist,
     pub audio: Audio,
     pub images: Images,
+    pub update: Updates,
     pub screen: Screen,
     pub view: View,
     pub section: Section,
@@ -300,7 +319,7 @@ pub struct App {
     /// O deslizante desenhado: canal, zona em que o rato o segura, calha.
     pub popover: Option<(Channel, Rect, Rect)>,
     /// Escala pedida pela roda, ainda por aplicar.
-    pending_scale: Option<(u8, Instant)>,
+    pub(crate) pending_scale: Option<(u8, Instant)>,
     accel: Accel,
     wheel_rest: f32,
     scrolled_at: Option<Instant>,
@@ -382,6 +401,7 @@ impl App {
             source,
             audio: Audio::start(muted),
             images: Images::default(),
+            update: Updates::default(),
             screen: Screen::Login,
             view: View::Inicio,
             section: Section::Geral,
@@ -616,6 +636,7 @@ impl App {
         }
         self.sync_audio();
         self.sync_pad();
+        self.start_updates(cx);
     }
 
     /// O foco ou a visibilidade da janela mudaram.
@@ -789,14 +810,15 @@ impl App {
 
     /// Os avisos verdadeiros deste momento, dispensados ou nao.
     fn every_notice(&self) -> Vec<Notice> {
+        let mut out: Vec<Notice> = self.update_notice().into_iter().collect();
         if self.scanning {
-            return vec![Notice {
+            out.push(Notice {
                 id: SCANNING.into(),
                 launcher: None,
                 text: msg::looking_games().into(),
-            }];
+            });
+            return out;
         }
-        let mut out = Vec::new();
         for l in &self.launchers {
             if let Some(text) = i18n::problems(l.id, &l.problems)
                 && self.settings.shows(l.id)
@@ -925,7 +947,9 @@ impl App {
                 app.apply_library(lib);
                 // Um aviso que deixou de ser verdade, se voltar, e novo.
                 let now: Vec<String> = app.every_notice().into_iter().map(|n| n.id).collect();
-                app.dismissed.retain(|id| now.contains(id));
+                // O da versao nova nao depende desta procura.
+                app.dismissed
+                    .retain(|id| id.starts_with(UPDATE) || now.contains(id));
                 app.save_dismissed();
                 app.tick_band(cx);
                 cx.notify();
@@ -1194,7 +1218,7 @@ impl App {
     }
 
     /// Aplica um valor sem o gravar.
-    fn apply_level(&mut self, setting: Setting, value: u8) {
+    pub(crate) fn apply_level(&mut self, setting: Setting, value: u8) {
         if setting == Setting::Scale {
             self.pending_scale = None;
             if self.settings.scale != value {
@@ -1680,6 +1704,8 @@ impl App {
                 | Action::Quit
                 | Action::Details(_)
                 | Action::Notices
+                | Action::Update
+                | Action::CheckUpdate
                 | Action::Search
                 | Action::CycleLauncher(_)
                 | Action::ToggleFavorite(_)
@@ -1758,13 +1784,13 @@ impl App {
     }
 
     /// Fecha a janela e a que estiver por baixo.
-    fn close_all_dialogs(&mut self) {
+    pub(crate) fn close_all_dialogs(&mut self) {
         self.under = None;
         self.close_dialog();
     }
 
     /// Uma janela por cima da atual: ao fechar volta-se a essa.
-    fn open_over(&mut self, dialog: Dialog) {
+    pub(crate) fn open_over(&mut self, dialog: Dialog) {
         let focus = self.focus.clone();
         self.under = self.dialog.clone().map(|d| (d, focus));
         self.open_dialog(dialog, true);
@@ -2108,7 +2134,7 @@ impl App {
         }
     }
 
-    fn save_settings(&self) {
+    pub(crate) fn save_settings(&self) {
         // Na configuracao o idioma, o tema e o modo so contam no fim.
         let mut settings = self.settings.clone();
         if let Some(s) = &self.setup {
@@ -2512,6 +2538,13 @@ impl App {
     /// Pediram para fechar a janela. Com "Confirmar ao sair" abre a pergunta do
     /// "Sair" e a janela fica; devolve se pode fechar ja.
     pub fn close_requested(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        match self.band.as_ref().map(|b| &b.kind) {
+            // A meio da troca do programa a janela fica: fecha-se sozinha.
+            Some(BandKind::Install) => return false,
+            // A descarga desiste-se antes de perguntar.
+            Some(BandKind::Download) => self.cancel_band(),
+            _ => {}
+        }
         let asking = matches!(self.dialog, Some(Dialog::Quit));
         let decision = titlebar::on_close(self.settings.confirm_quit, asking);
         if decision == titlebar::Close::Now {
@@ -2582,6 +2615,11 @@ impl App {
     /// Progresso 0..1: chega a 90% e espera pela leitura.
     pub fn band_progress(&self) -> f32 {
         let Some(b) = &self.band else { return 0.0 };
+        match b.kind {
+            BandKind::Download => return self.update.progress(),
+            BandKind::Install => return 1.0,
+            _ => {}
+        }
         let t = (b.started.elapsed().as_secs_f32() / b.min.as_secs_f32()).min(1.0);
         // Na configuracao a barra segue os launchers ja lidos.
         if b.kind == BandKind::Setup
@@ -2614,7 +2652,7 @@ impl App {
         t.min(if waiting { 0.9 } else { 1.0 })
     }
 
-    fn close_band(&mut self) -> Option<Band> {
+    pub(crate) fn close_band(&mut self) -> Option<Band> {
         self.anim.band_close = self.motion().then(Instant::now);
         self.band.take()
     }
@@ -2653,6 +2691,8 @@ impl App {
                 let n = self.entries.len();
                 self.show_toast(msg::games_found(n));
             }
+            // Estas acabam quando o trabalho acaba (`update`).
+            BandKind::Download | BandKind::Install => {}
             BandKind::Launch => {
                 if let Some(p) = &mut self.playing {
                     p.shown = true;
@@ -2677,6 +2717,11 @@ impl App {
     }
 
     fn cancel_band(&mut self) {
+        match self.band.as_ref().map(|b| &b.kind) {
+            Some(BandKind::Install) => return,
+            Some(BandKind::Download) => self.update.cancel(),
+            _ => {}
+        }
         self.sfx(Sfx::Back);
         if let Some(band) = self.close_band() {
             if band.kind == BandKind::Login {
@@ -2709,11 +2754,10 @@ impl App {
     }
 
     pub fn tick_band(&mut self, cx: &mut Context<Self>) {
-        if self
-            .band
-            .as_ref()
-            .is_some_and(|b| b.started.elapsed() >= b.min)
-            && self.band_progress() >= 0.999
+        if self.band.as_ref().is_some_and(|b| {
+            !matches!(b.kind, BandKind::Download | BandKind::Install)
+                && b.started.elapsed() >= b.min
+        }) && self.band_progress() >= 0.999
             && !(self.motion()
                 && self
                     .band
@@ -3087,6 +3131,8 @@ impl App {
                 self.sfx(Sfx::Open);
                 self.open_dialog(Dialog::Notices, true);
             }
+            Action::Update => self.ask_update(),
+            Action::CheckUpdate => self.check_for_update(true, cx),
             Action::Section(s) => {
                 self.release();
                 self.section = s;
@@ -3175,6 +3221,14 @@ impl App {
                         let (at, secs) =
                             started.map_or((now_unix(), 0), |(at, i)| (at, i.elapsed().as_secs()));
                         self.end_session(at, secs);
+                    }
+                    Some(Dialog::Update) => {
+                        self.close_all_dialogs();
+                        self.start_update(cx);
+                    }
+                    Some(Dialog::UpdateByHand) => {
+                        self.close_all_dialogs();
+                        self.open_update_page();
                     }
                     _ => self.close_dialog(),
                 }

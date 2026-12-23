@@ -1,8 +1,11 @@
-﻿Orbe 0.1.0 - lançador de jogos para Windows
+﻿Orbe - lançador de jogos para Windows
 
 Instalar: extraia o zip para uma pasta qualquer e execute orbe.exe.
 O programa não é assinado digitalmente; o Windows SmartScreen pode avisar.
 Nesse caso: "Mais informações" e "Executar assim mesmo".
+
+Atualizar: o Orbe avisa quando há uma versão nova e só a instala se você
+pedir. A procura ao abrir se desliga em Ajustes > Geral.
 
 Os dados do Orbe ficam em %LOCALAPPDATA%\Orbe. Para remover, apague a pasta
 do programa e essa pasta de dados. Se ligou "Abrir com o Windows", desligue

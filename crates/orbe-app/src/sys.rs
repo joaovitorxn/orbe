@@ -317,6 +317,29 @@ pub fn restore(hwnd: isize, front: bool) {
     }
 }
 
+/// Esconde a janela enquanto o programa novo nao confirma.
+pub fn hide(hwnd: isize) {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindowAsync};
+    // SAFETY: o identificador e o da nossa janela.
+    unsafe { ShowWindowAsync(hwnd as HWND, SW_HIDE) };
+}
+
+/// Mostra a janela escondida; com `front` falso, sem a ativar.
+pub fn show(hwnd: isize, front: bool) {
+    use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SW_SHOW, SW_SHOWNA, ShowWindowAsync};
+    // SAFETY: o identificador e o da nossa janela.
+    unsafe { ShowWindowAsync(hwnd as HWND, if front { SW_SHOW } else { SW_SHOWNA }) };
+}
+
+/// Deixa o processo `pid` (que arrancamos) vir para a frente.
+pub fn allow_foreground(pid: u32) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
+    // SAFETY: so recebe um numero.
+    unsafe { AllowSetForegroundWindow(pid) };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

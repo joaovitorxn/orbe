@@ -1,82 +1,101 @@
 # Orbe
 
-Lançador de jogos para Windows. Reúne numa só biblioteca os jogos instalados por vários launchers, com uma interface inspirada no PlayOnline Viewer.
+A game launcher for Windows. It puts the games installed through several launchers into one library, with an interface inspired by the PlayOnline Viewer.
 
-![Tela inicial](docs/inicio.png)
+![Home screen](docs/inicio.png)
 
-![Biblioteca](docs/biblioteca.png)
+![Library](docs/biblioteca.png)
 
 ![Launchers](docs/launchers.png)
 
-![Biblioteca em capas, tema escuro](docs/tema-escuro.png)
+![Library as covers, dark mode](docs/tema-escuro.png)
 
-As imagens são do modo de demonstração (`orbe.exe --demo`), com uma biblioteca inventada. As capas reais que aparecem nelas vêm do cache local da Steam e pertencem aos respectivos donos; não fazem parte do projeto. Sem a Steam, a demonstração usa desenhos feitos para o projeto.
+The screenshots show the demo mode (`orbe.exe --demo`), with an invented library. The real cover art in them is read from the local Steam cache, belongs to its owners and is not part of the project. Without Steam, the demo uses drawings made for the project.
 
-## Launchers compatíveis
+## Supported launchers
 
-Steam, Epic Games, Xbox, GOG, EA App, Ubisoft Connect, Battle.net e Riot Games. Também é possível adicionar jogos à mão, apontando para um `.exe` ou um atalho.
+Steam, Epic Games, Xbox, GOG, EA App, Ubisoft Connect, Battle.net and Riot Games. You can also add games by hand, pointing to an `.exe` or a shortcut.
 
-Estado atual:
+Current state:
 
-- A detecção foi confirmada em uma instalação real apenas para Steam, Xbox e Battle.net.
-- Epic Games, GOG, EA App, Ubisoft Connect e Riot Games foram escritos a partir dos formatos conhecidos dos arquivos e ainda não foram testados em uma instalação real.
-- O controle físico só foi testado em parte.
-- A contagem de tempo ainda não foi testada com um jogo real.
+- Detection has been confirmed on a real install only for Steam, Xbox and Battle.net.
+- Epic Games, GOG, EA App, Ubisoft Connect and Riot Games were written from the known file formats and have not been tested on a real install yet.
+- Physical controllers have only been partly tested.
+- Play time tracking has not been tested with a real game yet.
 
-## O que faz
+## What it does
 
-- Biblioteca em lista ou em capas, ordenada por recentes, nome ou horas.
-- Filtros por launcher, favoritos, repetidos e ocultos; o mesmo jogo em dois launchers pode aparecer como um item só.
-- Busca, favoritos, renomear e ocultar jogos.
-- Abre os jogos pelo launcher de cada um ou direto pelo executável.
-- Conta o tempo de jogo observando os processos em execução. Na Steam, também lê as horas que a própria Steam registra.
-- Teclado, mouse e controle, com teclado na tela.
-- Oito temas de cor, em modo claro, escuro ou seguindo o Windows.
-- Seis idiomas: português (Brasil), inglês, espanhol, japonês, coreano e chinês simplificado.
-- Sons e música, tela cheia, escala da interface e opção de abrir com o Windows.
+- Library as a list or as covers, sorted by recent, name or hours.
+- Filters by launcher, favorites, duplicates and hidden games; the same game on two launchers can show as one entry.
+- Search, favorites, rename and hide games.
+- Opens each game through its launcher or directly from the executable.
+- Counts play time by watching running processes. For Steam, it also reads the hours Steam itself records.
+- Keyboard, mouse and controller, with an on-screen keyboard.
+- Eight colour themes, in light, dark or following Windows.
+- Six languages: Portuguese (Brazil), English, Spanish, Japanese, Korean and Simplified Chinese.
+- Sounds and music, full screen, interface scale and an option to start with Windows.
 
-## Instalação
+## Installing
 
-1. Baixe `orbe-0.1.0-windows-x64.zip` na página de releases.
-2. Extraia para uma pasta qualquer.
-3. Execute `orbe.exe`.
+1. Download `orbe-<version>-windows-x64.zip` from the [releases page](https://github.com/joaovitorxn/orbe/releases/latest).
+2. Extract it to any folder.
+3. Run `orbe.exe`.
 
-O programa não é assinado digitalmente, por isso o Windows SmartScreen pode avisar na primeira execução. Nesse caso, clique em "Mais informações" e em "Executar assim mesmo". O arquivo `.sha256` da release permite conferir o download.
+The program is not code-signed, so Windows SmartScreen may warn you on the first run. If it does, click "More info" and then "Run anyway". The `.sha256` file in the release lets you check the download.
 
-## Dados e privacidade
+## Updating
 
-- Os dados do Orbe (banco `orbe.db` e capas escolhidas por você) ficam em `%LOCALAPPDATA%\Orbe`.
-- Os arquivos e as entradas de registro dos launchers são apenas lidos.
-- No registro, o Orbe só escreve se você ligar "Abrir com o Windows" (chave `Run` do usuário).
-- O código do Orbe não faz requisições de rede. Os launchers que ele abre continuam usando a rede normalmente.
+From 0.1.1 on, Orbe can update itself. When there is a newer version, a notice appears at the top. Nothing is downloaded or installed until you press "Update". Orbe then downloads the release, checks its size, SHA-256 and version, replaces `orbe.exe` and restarts. If the new version does not open, Orbe puts the previous one back, with your data as it was, and tells you. You can also check by hand in Settings > General > "Check for update".
 
-Para remover, desligue "Abrir com o Windows", apague a pasta do programa e `%LOCALAPPDATA%\Orbe`.
+- It does not update while a game is being tracked.
+- If Orbe cannot write to its own folder, it offers to open the releases page instead.
+- To recover by hand (the power failed during the swap and `orbe.exe` is missing, or a new version will not open): delete `orbe.exe` if it is there and rename `orbe.exe.old` to `orbe.exe`. The `.old` file is kept until the new version has opened.
 
-## Compilar
+Version 0.1.0 has no updater: download the new zip once by hand, close Orbe and extract it over the old folder. Your data is kept.
 
-Requisitos: Windows, Rust (testado com 1.100.1, toolchain `x86_64-pc-windows-msvc`) e as ferramentas de compilação C++ do Visual Studio com o Windows SDK.
+## Network
+
+Orbe's own code connects only to GitHub, only for updates:
+
+- When it opens, it asks `api.github.com` for the latest release of this repository. This is on by default, and the first request is made on the first run, before you can reach the settings.
+- When you press "Check for update", it asks the same thing.
+- When you press "Update", it downloads the zip from `github.com`, which redirects to a `*.githubusercontent.com` address.
+
+The requests are HTTPS, use the Windows proxy settings and send the User-Agent `Orbe/<version>`, with no cookies, identifiers or usage data. As with any connection, GitHub sees your IP address.
+
+To turn the automatic check off, use Settings > General > "Check updates on startup". With it off, Orbe only connects when you press one of the buttons above. The demo mode never connects.
+
+The launchers Orbe opens use the network as usual.
+
+## Your data
+
+- Orbe's data (the `orbe.db` database, the covers you choose and, during an update, the download and a copy of the database) is in `%LOCALAPPDATA%\Orbe`.
+- Launcher files and registry entries are only read.
+- The only registry entry Orbe writes is the user's `Run` entry behind "Start with Windows".
+
+To remove Orbe, turn off "Start with Windows", then delete the program folder and `%LOCALAPPDATA%\Orbe`.
+
+## Building
+
+Requirements: Windows, Rust (tested with 1.100.1, `x86_64-pc-windows-msvc` toolchain) and the Visual Studio C++ build tools with the Windows SDK.
 
 ```
 cargo build --release
 ```
 
-O executável fica em `target\release\orbe.exe`. Para gerar o zip de distribuição, sem caminhos da sua máquina no executável, use `scripts\pacote.ps1`.
+The executable is at `target\release\orbe.exe`. To make the distribution zip, without paths from your machine in the executable, use `scripts\pacote.ps1`.
 
-## Créditos
+## Credits
 
-- Fonte M PLUS Rounded 1c, sob a SIL Open Font License 1.1.
-- Ícones de Epic Games, GOG, EA, Ubisoft, Battle.net e Riot Games: formas do [Simple Icons](https://simpleicons.org) (CC0 1.0).
-- Símbolos de Steam e Xbox: a partir de SVGs que a própria Steam instala.
-- Os desenhos de capa da demonstração e os sons foram feitos para o projeto.
-- Na demonstração, se a Steam estiver instalada, alguns jogos mostram a arte que ela já guardou no computador (só leitura). Essa arte pertence aos respectivos donos e não vem com o Orbe; neste repositório, aparece só nas capturas de tela acima.
-- Bibliotecas Rust e respectivas licenças em [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+- M PLUS Rounded 1c font, under the SIL Open Font License 1.1.
+- Epic Games, GOG, EA, Ubisoft, Battle.net and Riot Games icons: shapes from [Simple Icons](https://simpleicons.org) (CC0 1.0).
+- Steam and Xbox symbols: from SVGs that Steam itself installs.
+- The demo cover drawings and the sounds were made for the project.
+- In demo mode, if Steam is installed, some games show the art it already stored on the computer (read only). That art belongs to its owners and does not ship with Orbe; in this repository it appears only in the screenshots above.
+- Rust libraries and their licences are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
-Os nomes e as marcas pertencem aos respectivos donos. O Orbe não tem vínculo com Valve, Epic Games, Microsoft, GOG, Electronic Arts, Ubisoft, Blizzard, Riot Games nem com a Square Enix (PlayOnline).
+Names and trademarks belong to their owners. Orbe is not affiliated with Valve, Epic Games, Microsoft, GOG, Electronic Arts, Ubisoft, Blizzard, Riot Games or Square Enix (PlayOnline).
 
-## Licença
+## Licence
 
-O código do Orbe é distribuído sob a GNU General Public License, versão 3 (GPL-3.0-only). O texto completo está em [LICENSE](LICENSE). Fontes, bibliotecas e demais itens de terceiros mantêm as suas próprias licenças.
-
-## In English
-
-Orbe is a Windows game launcher written in Rust with gpui. It gathers games installed through Steam, Epic Games, Xbox, GOG, EA App, Ubisoft Connect, Battle.net and Riot Games, plus games you add by `.exe`, into one library, with an interface inspired by the PlayOnline Viewer. Only Steam, Xbox and Battle.net detection has been confirmed on a real install so far. The interface is available in six languages, including English. The executable is not code-signed. Orbe's code is licensed under GPL-3.0-only. The screenshots show an invented demo library; the real cover art in them is read from the local Steam cache, belongs to its owners and is not part of the project (without Steam, the demo uses drawings made for it).
+Orbe's code is distributed under the GNU General Public License, version 3 (GPL-3.0-only). The full text is in [LICENSE](LICENSE). Fonts, libraries and other third-party items keep their own licences.

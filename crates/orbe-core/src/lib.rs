@@ -18,6 +18,7 @@ mod store;
 mod testutil;
 mod track;
 mod ubisoft;
+pub mod update;
 mod vdf;
 mod win;
 mod xbox;

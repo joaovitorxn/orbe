@@ -2,7 +2,7 @@
 //!
 //! Opcoes: `--demo` (biblioteca inventada, nada e aberto), `--fake N` (mais N jogos na
 //! demonstracao), `--demo-session S`, `--db FICHEIRO`, `--size LxA`, `--mudo`,
-//! `--minimizado` (arranque com o Windows),
+//! `--minimizado` (arranque com o Windows), `--after-update` e `--update-failed` (postas pela atualizacao),
 //! `--script FICHEIRO` (so em debug ou com a funcionalidade `script`; sem ela nao arranca),
 //! `--monitor secondary` (janela de teste, em qualquer compilacao: nasce no outro monitor,
 //! sem foco; sem um segundo monitor nao arranca).
@@ -47,10 +47,12 @@ mod times;
 mod titlebar;
 mod tokens;
 mod ui;
+mod update;
 mod vector;
 mod view;
 mod volume;
 
+use orbe_core::update::Confirm;
 use std::borrow::Cow;
 use std::path::PathBuf;
 
@@ -75,6 +77,11 @@ struct Options {
     aside: bool,
     /// Testes: fingir este idioma do Windows.
     locale: Option<String>,
+    /// Arrancado por uma atualizacao: espera que o anterior saia.
+    after_update: Option<String>,
+    update_failed: bool,
+    /// So tem efeito em debug e nos roteiros.
+    update_test: Option<String>,
 }
 
 fn options() -> Options {
@@ -91,6 +98,9 @@ fn options() -> Options {
         instance: None,
         aside: false,
         locale: None,
+        after_update: None,
+        update_failed: false,
+        update_test: None,
     };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -114,6 +124,11 @@ fn options() -> Options {
             "--mudo" => o.muted = true,
             "--instance" => o.instance = args.next(),
             "--locale" => o.locale = args.next(),
+            "--after-update" => o.after_update = args.next(),
+            "--update-failed" => o.update_failed = true,
+            "--update-test" if cfg!(any(debug_assertions, feature = "script")) => {
+                o.update_test = args.next()
+            }
             "--monitor" => o.aside = args.next().as_deref() == Some("secondary"),
             autostart::FLAG => o.minimized = true,
             "--script" => o.script = args.next().map(PathBuf::from),
@@ -172,6 +187,14 @@ fn main() {
         log::set_max_level(log::LevelFilter::Warn);
     }
     let o = options();
+    // Uma atualizacao: o anterior espera escondido que este confirme.
+    let confirm = o.after_update.as_deref().and_then(Confirm::open);
+    #[cfg(any(debug_assertions, feature = "script"))]
+    if let Some(how) = &o.update_test
+        && confirm.is_none()
+    {
+        update::test_start(how, None);
+    }
     // Um roteiro que este executavel nao sabe correr deixava uma janela aberta.
     if o.script.is_some() && !cfg!(any(debug_assertions, feature = "script")) {
         eprintln!("--script pede um executavel com a funcionalidade `script`");
@@ -190,12 +213,17 @@ fn main() {
         .instance
         .clone()
         .or_else(|| (!o.demo && o.script.is_none()).then(|| instance::NAME.into()));
-    let single = match name.as_deref().map(|n| instance::claim(n, !o.minimized)) {
-        Some(instance::Claim::Second) => return,
-        // Fica ate o processo acabar: a janela e criada e o mutex continua.
-        Some(instance::Claim::First(guard)) => Some(&*Box::leak(Box::new(guard))),
+    let single = match name.as_deref() {
+        // O anterior ainda guarda o nome, para ninguem mais entrar entretanto.
+        Some(n) if confirm.is_some() => Some(instance::adopt(n)),
+        Some(n) => match instance::claim(n, !o.minimized) {
+            instance::Claim::Second => return,
+            instance::Claim::First(guard) => Some(guard),
+        },
         None => None,
     };
+    // Fica ate o processo acabar: a janela e criada e o mutex continua.
+    let single: Option<&'static instance::Guard> = single.map(|g| &*Box::leak(Box::new(g)));
     let real = !o.demo && o.script.is_none();
     if real {
         import_old_data(o.db.is_none());
@@ -224,6 +252,19 @@ fn main() {
         None if o.demo => (Persist::demo(), None),
         None => (Persist::memory(), Some(None)),
     };
+    // O novo que nao abre a base de dados sai sem confirmar: volta o anterior.
+    if confirm.as_ref().is_some_and(Confirm::needs_database) && storage_problem.is_some() {
+        std::process::exit(1);
+    }
+    #[cfg(any(debug_assertions, feature = "script"))]
+    if let Some(how) = &o.update_test
+        && confirm.is_some()
+    {
+        update::test_start(how, Some(&persist));
+    }
+    // Sem a base de dados nao se sabe se a procura foi desligada: nao se procura.
+    let automatic = storage_problem.is_none();
+    let database = path.filter(|_| automatic);
     // Antes de tudo o que grava: quem ja tinha dados fica em portugues.
     setup::remember_language(&persist);
     // Sem a base de dados nao se sabe se e a primeira vez: nao se pergunta.
@@ -237,9 +278,11 @@ fn main() {
         minimized,
         demo,
         aside,
+        update_failed,
         ..
     } = o;
     let scripted = script.is_some() && cfg!(any(debug_assertions, feature = "script"));
+    let updates = update::endpoint(demo, script.is_some());
 
     gpui_platform::application().run(move |cx| {
         let fonts = vec![
@@ -322,6 +365,14 @@ fn main() {
                     app.picker = form::Picker::Scripted(Default::default());
                 }
                 app.forced_active = scripted;
+                app.update.endpoint = updates;
+                app.update.automatic = automatic;
+                app.update.database = database;
+                app.update.instance = single;
+                app.update.confirming = confirm.is_some();
+                app.update.failed = update_failed;
+                // Um teste nunca abre o navegador de ninguem.
+                app.update.may_open = !quiet;
                 app.active = window.is_window_active();
                 app.system_dark = dark_apps(window);
                 app.focus_window(window, cx);
@@ -393,6 +444,17 @@ fn main() {
                 }
 
                 app.start(window, quiet, minimized, cx);
+                if let Some(confirm) = confirm {
+                    // Os pedidos feitos no primeiro quadro so correm no segundo,
+                    // ja com a primeira imagem no ecra.
+                    let app = cx.weak_entity();
+                    window.on_next_frame(move |window, _| {
+                        window.on_next_frame(move |_, cx| {
+                            confirm.send();
+                            let _ = app.update(cx, |app, cx| app.confirmed(cx));
+                        });
+                    });
+                }
                 #[cfg(any(debug_assertions, feature = "script"))]
                 if let Some(path) = script {
                     script::run(path, window, cx);
