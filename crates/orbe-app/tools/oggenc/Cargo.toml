@@ -1,0 +1,10 @@
+# Ferramenta de preparacao (fora do workspace): WAV estereo 16 bits -> Ogg Vorbis.
+[package]
+name = "oggenc"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+vorbis_rs = "0.5"

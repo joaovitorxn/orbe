@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="128" cy="128" r="124" fx="92" fy="70">
+<stop offset="0" stop-color="#6d97d2"/><stop offset=".3" stop-color="#4c74b4"/><stop offset=".68" stop-color="#31558f"/><stop offset="1" stop-color="#1d3666"/>
+</radialGradient>
+</defs>
+<circle cx="128" cy="128" r="123" fill="url(#g)"/>
+<circle cx="128" cy="128" r="123" fill="none" stroke="#14285a" stroke-width="9"/>
+<!--emblema-->
+</svg>

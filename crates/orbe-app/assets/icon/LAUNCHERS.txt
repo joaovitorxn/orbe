@@ -1,0 +1,8 @@
+Formas dos icones dos launchers (desenhadas em src/brands.rs).
+
+Epic Games, GOG, EA, Ubisoft, Battle.net e Riot Games: Simple Icons
+(https://simpleicons.org), licenca CC0 1.0 (dominio publico).
+
+Steam e Xbox: SVG que o proprio Steam instala (controller_base/images/api/knockout).
+
+Os nomes e as marcas continuam a ser dos respetivos donos.

@@ -1,0 +1,11 @@
+# Gera assets/orbe.ico a partir dos desenhos em assets/icon. Fora do workspace.
+[package]
+name = "icon"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "ico"] }
+resvg = { version = "0.49", default-features = false }
+
+[workspace]

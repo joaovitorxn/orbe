@@ -1,0 +1,27 @@
+# compilação e pacotes
+/target/
+/dist/
+
+# bases de dados e registos
+*.db
+*.db-*
+*.log
+
+# editores e sistema
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.bak
+*.orig
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Python
+__pycache__/
+
+# notas internas
+/icones-launchers.png
+/revisao-traducoes.md

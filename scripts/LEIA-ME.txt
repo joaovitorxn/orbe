@@ -1,0 +1,13 @@
+﻿Orbe 0.1.0 - lançador de jogos para Windows
+
+Instalar: extraia o zip para uma pasta qualquer e execute orbe.exe.
+O programa não é assinado digitalmente; o Windows SmartScreen pode avisar.
+Nesse caso: "Mais informações" e "Executar assim mesmo".
+
+Os dados do Orbe ficam em %LOCALAPPDATA%\Orbe. Para remover, apague a pasta
+do programa e essa pasta de dados. Se ligou "Abrir com o Windows", desligue
+antes nos ajustes.
+
+Licença: o Orbe é distribuído sob a GPL versão 3 (arquivo LICENSE).
+Código-fonte: https://github.com/joaovitorxn/orbe
+Licenças de terceiros: THIRD-PARTY-LICENSES.txt
