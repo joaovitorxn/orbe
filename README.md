@@ -10,7 +10,7 @@ Lançador de jogos para Windows. Reúne numa só biblioteca os jogos instalados 
 
 ![Biblioteca em capas, tema escuro](docs/tema-escuro.png)
 
-As imagens são do modo de demonstração (`orbe.exe --demo`), com uma biblioteca inventada.
+As imagens são do modo de demonstração (`orbe.exe --demo`), com uma biblioteca inventada. As capas reais que aparecem nelas vêm do cache local da Steam e pertencem aos respectivos donos; não fazem parte do projeto. Sem a Steam, a demonstração usa desenhos feitos para o projeto.
 
 ## Launchers compatíveis
 
@@ -66,8 +66,9 @@ O executável fica em `target\release\orbe.exe`. Para gerar o zip de distribuiç
 
 - Fonte M PLUS Rounded 1c, sob a SIL Open Font License 1.1.
 - Ícones de Epic Games, GOG, EA, Ubisoft, Battle.net e Riot Games: formas do [Simple Icons](https://simpleicons.org) (CC0 1.0).
-- Símbolos de Steam e Xbox: a partir de SVGs que o próprio Steam instala.
-- As capas da demonstração e os sons foram feitos para o projeto.
+- Símbolos de Steam e Xbox: a partir de SVGs que a própria Steam instala.
+- Os desenhos de capa da demonstração e os sons foram feitos para o projeto.
+- Na demonstração, se a Steam estiver instalada, alguns jogos mostram a arte que ela já guardou no computador (só leitura). Essa arte pertence aos respectivos donos e não vem com o Orbe; neste repositório, aparece só nas capturas de tela acima.
 - Bibliotecas Rust e respectivas licenças em [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
 Os nomes e as marcas pertencem aos respectivos donos. O Orbe não tem vínculo com Valve, Epic Games, Microsoft, GOG, Electronic Arts, Ubisoft, Blizzard, Riot Games nem com a Square Enix (PlayOnline).
@@ -78,4 +79,4 @@ O código do Orbe é distribuído sob a GNU General Public License, versão 3 (G
 
 ## In English
 
-Orbe is a Windows game launcher written in Rust with gpui. It gathers games installed through Steam, Epic Games, Xbox, GOG, EA App, Ubisoft Connect, Battle.net and Riot Games, plus games you add by `.exe`, into one library, with an interface inspired by the PlayOnline Viewer. Only Steam, Xbox and Battle.net detection has been confirmed on a real install so far. The interface is available in six languages, including English. The executable is not code-signed. Orbe's code is licensed under GPL-3.0-only.
+Orbe is a Windows game launcher written in Rust with gpui. It gathers games installed through Steam, Epic Games, Xbox, GOG, EA App, Ubisoft Connect, Battle.net and Riot Games, plus games you add by `.exe`, into one library, with an interface inspired by the PlayOnline Viewer. Only Steam, Xbox and Battle.net detection has been confirmed on a real install so far. The interface is available in six languages, including English. The executable is not code-signed. Orbe's code is licensed under GPL-3.0-only. The screenshots show an invented demo library; the real cover art in them is read from the local Steam cache, belongs to its owners and is not part of the project (without Steam, the demo uses drawings made for it).

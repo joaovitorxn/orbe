@@ -389,7 +389,8 @@ fn grid(app: &App, ui: &mut Ui, meta: &mut Meta, shown: &[usize], area: Rect) {
     let room = area.w - tk::SCROLL_W - 2.0;
     let cols = (((room - 8.0 + GAP) / (118.0 + GAP)) as usize).max(2);
     let w = (room - 8.0 - (cols - 1) as f32 * GAP) / cols as f32;
-    let ih = ((w - 8.0) * 9.0 / 16.0).round();
+    // A proporcao das capas largas (460x215): nenhuma perde o titulo nos lados.
+    let ih = ((w - 8.0) * 215.0 / 460.0).round();
     let h = 4.0 + ih + 26.0 + 4.0;
     let step = h + GAP;
     let rows = shown.len().div_ceil(cols);

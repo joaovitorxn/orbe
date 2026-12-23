@@ -1,9 +1,11 @@
 //! Camada fina entre a interface e o nucleo, com uma fonte de demonstracao
 //! (`--demo`) que nunca toca nos launchers nem na base de dados do utilizador.
+//! As capas verdadeiras da demonstracao sao lidas, se existirem, da cache de arte
+//! do Steam deste computador; nao vao no executavel nem no repositorio.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -46,7 +48,9 @@ impl Source {
             Source::Real => orbe_core::scan_reporting(report),
             Source::Demo { fake, .. } => {
                 LauncherId::ALL.into_iter().for_each(report);
-                demo_library(fake)
+                // Os testes nao dependem de haver Steam.
+                let cache = (!cfg!(test)).then(orbe_core::steam_art_cache).flatten();
+                demo_library(fake, cache.as_deref())
             }
         }
     }
@@ -112,19 +116,19 @@ type Demo = (
 );
 
 const DEMO: [Demo; 26] = [
-    ("hades", "Hades", "s", 15, 64.5, 10, (20, 15)),
+    ("hades", "Hades", "se", 15, 64.5, 5, (20, 15)),
     ("stardew", "Stardew Valley", "sx", 1, 182.2, 1, (18, 0)),
-    ("hollow", "Hollow Knight", "se", 9, 41.8, 12, (19, 5)),
-    ("celeste", "Celeste", "s", 2, 17.3, 30, (16, 30)),
-    ("witcher", "The Witcher 3", "segx", 50, 236.0, 4, (23, 10)),
-    ("fortnite", "Fortnite", "e", 30, 96.4, 2, (18, 20)),
+    ("hollow", "Hollow Knight", "sg", 9, 41.8, 3, (19, 5)),
+    ("celeste", "Celeste", "s", 2, 17.3, 4, (16, 30)),
+    ("witcher", "The Witcher 3", "segx", 50, 236.0, 2, (23, 10)),
+    ("fortnite", "Fortnite", "e", 30, 96.4, 6, (18, 20)),
     ("alanwake", "Alan Wake 2", "e", 90, 0.0, 99, (0, 0)),
-    ("rocket", "Rocket League", "e", 20, 58.1, 7, (21, 0)),
-    ("forza", "Forza Horizon 5", "xs", 110, 73.9, 3, (20, 55)),
+    ("rocket", "Rocket League", "e", 20, 58.1, 4, (21, 0)),
+    ("forza", "Forza Horizon 5", "xs", 110, 73.9, 7, (20, 55)),
     ("halo", "Halo Infinite", "x", 48, 29.6, 15, (14, 45)),
     ("starfield", "Starfield", "x", 125, 0.0, 99, (0, 0)),
     ("sims4", "The Sims 4", "s", 35, 112.7, 9, (17, 35)),
-    ("apex", "Apex Legends", "s", 56, 44.0, 5, (22, 5)),
+    ("apex", "Apex Legends", "sa", 56, 44.0, 2, (20, 5)),
     (
         "mirage",
         "Assassin's Creed Mirage",
@@ -136,20 +140,64 @@ const DEMO: [Demo; 26] = [
     ),
     ("farcry6", "Far Cry 6", "e", 60, 3.2, 80, (13, 25)),
     ("diablo", "Diablo IV", "x", 90, 52.3, 6, (23, 50)),
-    ("overwatch", "Overwatch 2", "x", 25, 88.8, 1, (20, 30)),
+    ("overwatch", "Overwatch 2", "b", 25, 88.8, 1, (15, 30)),
     ("dicey", "Dicey Dungeons", "s", 1, 6.4, 14, (12, 15)),
     ("hike", "A Short Hike", "e", 1, 4.1, 25, (11, 40)),
     // Sem capa: so o icone ("@nome", um desenho embutido), ou nada ("").
-    ("@cometa", "Cyberpunk 2077", "g", 70, 33.0, 2, (21, 40)),
-    ("@nave", "Battlefield 2042", "a", 100, 12.5, 3, (19, 10)),
-    ("@planeta", "Anno 1800", "u", 60, 48.2, 4, (22, 30)),
-    ("@cristal", "Hearthstone", "b", 8, 140.0, 1, (12, 0)),
-    ("@disco", "Valorant", "r", 40, 210.4, 1, (23, 0)),
-    ("@golfinho", "League of Legends", "r", 22, 512.0, 5, (20, 0)),
-    ("", "Gwent", "g", 6, 9.1, 8, (10, 15)),
+    ("@cometa", "Cyberpunk 2077", "g", 70, 33.0, 1, (22, 40)),
+    ("@nave", "Battlefield 2042", "a", 100, 12.5, 9, (19, 10)),
+    ("@planeta", "Anno 1800", "u", 60, 48.2, 8, (22, 30)),
+    ("@cristal", "Hearthstone", "b", 8, 140.0, 6, (12, 0)),
+    ("@disco", "Valorant", "r", 40, 210.4, 7, (23, 0)),
+    ("@golfinho", "League of Legends", "r", 22, 512.0, 8, (20, 0)),
+    ("", "Gwent", "g", 6, 9.1, 10, (10, 15)),
 ];
 
-fn demo_library(fake: usize) -> Library {
+/// O numero no Steam dos jogos cuja arte verdadeira se procura na cache.
+fn steam_appid(name: &str) -> Option<u32> {
+    Some(match name {
+        "Apex Legends" => 1_172_470,
+        "Celeste" => 504_230,
+        "Cyberpunk 2077" => 1_091_500,
+        "Hades" => 1_145_360,
+        "Hollow Knight" => 367_520,
+        "Overwatch 2" => 2_357_570,
+        "Rocket League" => 252_950,
+        "Stardew Valley" => 413_150,
+        "The Witcher 3" => 292_030,
+        _ => return None,
+    })
+}
+
+/// A arte de um jogo da demonstracao: a verdadeira, se a cache a tiver; senao o
+/// desenho embutido (ou so o icone).
+fn demo_art(art: &str, name: &str, cache: Option<&Path>) -> Art {
+    if let Some((cache, appid)) = cache.zip(steam_appid(name)) {
+        let real = orbe_core::steam_art(cache, appid);
+        if real.wide.is_some() || real.hero.is_some() {
+            return Art {
+                wide: real.wide.clone().or_else(|| real.hero.clone()),
+                hero: real.hero.or(real.wide),
+                icon: real.icon,
+                exe: None,
+            };
+        }
+    }
+    let cover =
+        (!art.is_empty() && !art.starts_with('@')).then(|| PathBuf::from(format!("demo:{art}")));
+    let icon = art.strip_prefix('@').map_or_else(
+        || cover.clone(),
+        |name| Some(PathBuf::from(format!("{DEMO_ICON}{name}"))),
+    );
+    Art {
+        wide: cover.clone(),
+        hero: cover,
+        icon,
+        exe: None,
+    }
+}
+
+fn demo_library(fake: usize, cache: Option<&Path>) -> Library {
     let day = 86_400;
     let today = now_unix() / day * day;
     let mut games = Vec::new();
@@ -162,6 +210,7 @@ fn demo_library(fake: usize) -> Library {
         } else {
             name.to_string()
         };
+        let found = demo_art(art, DEMO[n % DEMO.len()].1, cache);
         for c in launchers.chars() {
             let launcher = match c {
                 's' => LauncherId::Steam,
@@ -173,12 +222,6 @@ fn demo_library(fake: usize) -> Library {
                 'b' => LauncherId::BattleNet,
                 _ => LauncherId::Riot,
             };
-            let cover = (!art.is_empty() && !art.starts_with('@'))
-                .then(|| PathBuf::from(format!("demo:{art}")));
-            let icon = art.strip_prefix('@').map_or_else(
-                || cover.clone(),
-                |name| Some(PathBuf::from(format!("{DEMO_ICON}{name}"))),
-            );
             games.push(Game {
                 id: format!("demo:{c}:{n}"),
                 launcher,
@@ -188,12 +231,7 @@ fn demo_library(fake: usize) -> Library {
                 last_played: (days < 99).then(|| today - days * day + h * 3600 + m * 60),
                 launcher_minutes: Some((hrs * 60.0 / launchers.len() as f64).round() as u32),
                 launch: LaunchTarget::Uri(format!("demo://{art}")),
-                art: Art {
-                    wide: cover.clone(),
-                    hero: cover,
-                    icon,
-                    exe: None,
-                },
+                art: found.clone(),
             });
         }
     }
@@ -399,7 +437,7 @@ mod tests {
 
     #[test]
     fn demo_has_all_eight_and_one_game_on_four() {
-        let lib = demo_library(0);
+        let lib = demo_library(0, None);
         for id in LauncherId::ALL {
             assert!(lib.games.iter().any(|g| g.launcher == id), "{id:?}");
         }
@@ -410,6 +448,24 @@ mod tests {
                 .count(),
             4
         );
+    }
+
+    #[test]
+    fn real_art_comes_from_the_cache_and_each_game_falls_back() {
+        let root = std::env::temp_dir().join(format!("orbe-demo-art-{}", std::process::id()));
+        let app = root.join("1145360");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join("library_header.jpg"), "x").unwrap();
+        std::fs::write(app.join("library_hero.jpg"), "x").unwrap();
+        let lib = demo_library(0, Some(&root));
+        let of = |name: &str| lib.games.iter().find(|g| g.name == name).unwrap();
+        assert_eq!(of("Hades").art.wide, Some(app.join("library_header.jpg")));
+        assert_eq!(of("Hades").art.hero, Some(app.join("library_hero.jpg")));
+        // Sem ficheiros na cache, ou sem cache, fica o desenho.
+        assert_eq!(of("Celeste").art.wide, Some("demo:celeste".into()));
+        let none = demo_library(0, None);
+        assert_eq!(none.games[0].art.hero, Some("demo:hades".into()));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

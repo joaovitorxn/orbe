@@ -30,6 +30,7 @@ pub use launch::{LaunchError, launch};
 pub use legacy::import_legacy;
 pub use model::*;
 pub use picker::pick_file;
+pub use steam::{art_cache as steam_art_cache, find_art as steam_art};
 pub use store::{Stats, Store, StoreError};
 pub use track::{SessionEvent, track};
 pub use win::split_arguments;

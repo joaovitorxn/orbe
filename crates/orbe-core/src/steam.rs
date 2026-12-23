@@ -308,7 +308,14 @@ impl Newest {
     }
 }
 
-fn find_art(cache: &Path, appid: u32) -> Art {
+/// A pasta onde o Steam instalado guarda a arte, se houver Steam.
+pub fn art_cache() -> Option<PathBuf> {
+    find_root().map(|root| root.join("appcache").join("librarycache"))
+}
+
+/// A arte de um jogo nessa pasta (so leitura), com a mesma escolha de ficheiros
+/// que para um jogo instalado. Nao olha a contas nem a biblioteca.
+pub fn find_art(cache: &Path, appid: u32) -> Art {
     let (mut wide, mut hero, mut icon) = (Newest::default(), Newest::default(), Newest::default());
     let app_dir = cache.join(appid.to_string());
     // Disposicao nova: <appid>\ficheiro ou <appid>\<hash>\ficheiro.
