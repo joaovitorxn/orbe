@@ -6,7 +6,7 @@ use super::chrome::FOOT;
 use super::dialogs::input_box;
 use super::library::message;
 use crate::action::Action;
-use crate::app::{App, launcher_key};
+use crate::app::{App, closing_key, launcher_key};
 use crate::geom::{Rect, rect};
 use crate::i18n::{self, Lang, strings as msg};
 use crate::intro::{self, DONE, Finish, OPENING, TURN, ease_in_out, ease_out, hump, lerp, span};
@@ -14,6 +14,7 @@ use crate::layout;
 use crate::nav::Kind;
 use crate::settings::{Avatar, Mode, Tint};
 use crate::setup::{Setup, Step};
+use crate::theme::Mix;
 use crate::theme::Theme;
 use crate::tokens as tk;
 use crate::ui::Shape;
@@ -21,7 +22,7 @@ use crate::ui::widgets::{
     TOGGLE_W, button, button_width, edge, gel, inner, scrollbar, select_ring, selection, swatch,
     title, toggle,
 };
-use crate::ui::{ImgKey, Layer, Op, Style, Text, Ui, rgb, rgba, white};
+use crate::ui::{ImgKey, Layer, Op, Style, Text, Ui, rgba, white};
 
 const THUMB: f32 = 40.0;
 const GAP: f32 = 7.0;
@@ -70,7 +71,7 @@ pub fn dots(app: &App, ui: &mut Ui) {
     for i in 0..n {
         let r = rect(x0 + i as f32 * 22.0, 10.0, 14.0, 14.0);
         let fill = if (i as f32) < at.max(now as f32) && i != now {
-            Style::vertical(&[(0.0, rgb(0xdff3ff)), (1.0, t.accent)])
+            Style::vertical(&[(0.0, Mix::mix(t.accent, white(), 0.66)), (1.0, t.accent)])
         } else {
             Style::vertical(&[(0.0, t.button[0]), (1.0, t.button[2])])
         };
@@ -514,6 +515,7 @@ pub fn draw(app: &App, ui: &mut Ui, meta: &mut Meta) {
         Step::Name => name(app, ui, meta, s, &stage, c),
         Step::Avatar => avatar(app, ui, meta, s, &stage, c),
         Step::Theme => theme(app, ui, meta, s, &stage, c),
+        Step::Closing => closing(ui, meta, s, &stage, c),
         Step::Scan => {}
         Step::Launchers => launchers(app, ui, meta, s, &stage, c),
     }
@@ -771,6 +773,70 @@ fn theme(app: &App, ui: &mut Ui, meta: &mut Meta, s: &Setup, stage: &Stage, c: R
     stage.row(ui, 5);
     footer_buttons(ui, c, s, &[next()]);
     meta.default_key = Some(format!("th:{}", chosen.id()));
+}
+
+/// Ficar na bandeja ou sair: as mesmas pilulas dos idiomas, e uma linha sobre a
+/// escolhida.
+fn closing(ui: &mut Ui, meta: &mut Meta, s: &Setup, stage: &Stage, c: Rect) {
+    let t = ui.theme;
+    head(ui, stage, c, msg::closing_title());
+    let area = body(c);
+    let top = area.y + (area.h - LANG.1 - 36.0) / 2.0;
+    let x0 = c.cx() - LANG.0 - LANG_GAP / 2.0;
+    stage.row(ui, 1);
+    for (i, tray) in [true, false].into_iter().enumerate() {
+        let r = rect(x0 + i as f32 * (LANG.0 + LANG_GAP), top, LANG.0, LANG.1);
+        let on = s.close_to_tray == tray;
+        let style = if on {
+            Style::vertical(&[
+                (0.0, t.tab_sel[0]),
+                (0.52, t.tab_sel[1]),
+                (1.0, t.tab_sel[2]),
+            ])
+        } else {
+            gel(&t)
+        };
+        ui.quad(
+            r,
+            style
+                .radius(LANG.1 / 2.0)
+                .border(tk::B_CONTROL, t.button_rim),
+        );
+        let (label, hint) = if tray {
+            (msg::closing_tray(), msg::closing_tray_hint())
+        } else {
+            (msg::quit(), msg::closing_quit_hint())
+        };
+        let label = Text::new(label, r.pad(10.0, 0.0, 10.0, 0.0), tk::TEXT_M)
+            .center()
+            .fit();
+        ui.text(if on {
+            label.color(t.tab_sel_text)
+        } else {
+            label.color(t.button_text).drop(1.0, rgba(0x0c1838, 0.9))
+        });
+        ui.hit(
+            closing_key(tray),
+            Shape::round(r, LANG.1 / 2.0).halo().reach(3.0),
+            Action::PickClosing(tray),
+            hint,
+            Kind::Other,
+        );
+        if let Some(h) = ui.last_hit() {
+            h.selected = on;
+        }
+    }
+    stage.row(ui, 2);
+    let hint = if s.close_to_tray {
+        msg::closing_tray_hint()
+    } else {
+        msg::closing_quit_hint()
+    };
+    let line = rect(c.x, top + LANG.1 + 14.0, c.w, 22.0);
+    ui.text(Text::new(hint, line, tk::TEXT_M).center().fit());
+    stage.row(ui, 3);
+    footer_buttons(ui, c, s, &[next()]);
+    meta.default_key = Some(closing_key(s.close_to_tray).into());
 }
 
 /// A mesma lista dos Launchers: cabecalho, linhas e a escolha de mostrar.

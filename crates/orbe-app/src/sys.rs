@@ -298,6 +298,13 @@ pub fn minimize(hwnd: isize) {
     }
 }
 
+/// Esta minimizada?
+pub fn minimized(hwnd: isize) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::IsIconic;
+    // SAFETY: o identificador e o da nossa janela.
+    unsafe { IsIconic(hwnd as windows_sys::Win32::Foundation::HWND) != 0 }
+}
+
 /// Repoe a janela e pede a frente. Se o Windows recusar, pisca na barra de tarefas;
 /// nao se forca. Com `front` falso so a repoe, sem a ativar.
 pub fn restore(hwnd: isize, front: bool) {

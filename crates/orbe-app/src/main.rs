@@ -46,6 +46,7 @@ mod theme;
 mod times;
 mod titlebar;
 mod tokens;
+mod tray;
 mod ui;
 mod update;
 mod vector;
@@ -296,6 +297,12 @@ fn main() {
         }
         // O cursor e nosso: o GPUI nao o esconde nem o repoe.
         cx.set_cursor_hide_mode(gpui::CursorHideMode::Never);
+        // Nenhuma saida deixa o icone orfao na bandeja.
+        cx.on_app_quit(|_| {
+            tray::remove();
+            async {}
+        })
+        .detach();
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
@@ -419,6 +426,19 @@ fn main() {
                 cx.observe_window_bounds(window, |_, _, cx| cx.notify())
                     .detach();
                 app.start_heartbeat(window, cx);
+                // O que se faz no icone da bandeja.
+                let tray = tray::events();
+                cx.spawn_in(window, async move |this, cx| {
+                    while let Ok(event) = tray.recv().await {
+                        if this
+                            .update_in(cx, |app, window, cx| app.tray_event(event, window, cx))
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                })
+                .detach();
                 if let Some(e) = storage_problem {
                     let reason = e
                         .as_ref()

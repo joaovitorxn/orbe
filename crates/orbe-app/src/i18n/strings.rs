@@ -246,6 +246,13 @@ texts! {
     on_launch_desc, "context": ["Ação quando o jogo abre.", "What to do when a game opens.", "Qué hacer al abrirse el juego.", "ゲーム起動時の動作。", "게임이 실행될 때 할 일.", "游戏启动后的操作。"];
     on_exit, "setting": ["Ao fechar o jogo", "When the game closes", "Al cerrar el juego", "ゲーム終了時", "게임 종료 시", "游戏关闭时"];
     on_exit_desc, "context": ["Ação quando o jogo fecha.", "What to do when a game closes.", "Qué hacer al cerrarse el juego.", "ゲーム終了時の動作。", "게임이 종료될 때 할 일.", "游戏关闭后的操作。"];
+    close_to_tray, "setting": ["Fechar para a bandeja", "Close to tray", "Cerrar a la bandeja", "閉じたらトレイに格納", "닫으면 트레이로", "关闭到托盘"];
+    close_to_tray_desc, "context": ["Ficar na bandeja ao fechar.", "Keep in tray when closed.", "Al cerrar, va a la bandeja.", "閉じてもトレイに残ります。", "닫아도 트레이에 남습니다.", "关闭后留在系统托盘。"];
+    closing_title, "setup title": ["Ao fechar o Orbe", "When you close Orbe", "Al cerrar Orbe", "Orbeを閉じるとき", "Orbe를 닫을 때", "关闭 Orbe 时"];
+    closing_tray, "setup choice": ["Ficar na bandeja", "Keep in tray", "Seguir en la bandeja", "トレイに残す", "트레이에 유지", "留在托盘"];
+    closing_tray_hint, "setup, under the choices": ["O Orbe continua aberto junto ao relógio.", "Orbe keeps running next to the clock.", "Orbe sigue abierto junto al reloj.", "Orbeは時計の横で動き続けます。", "Orbe는 시계 옆에서 계속 실행됩니다.", "Orbe 会在时钟旁继续运行。"];
+    closing_quit_hint, "setup, under the choices": ["Fechar a janela encerra o Orbe.", "Closing the window quits Orbe.", "Cerrar la ventana sale de Orbe.", "ウィンドウを閉じると終了します。", "창을 닫으면 Orbe가 종료됩니다.", "关闭窗口即退出 Orbe。"];
+    tray_open, "tray menu": ["Abrir o Orbe", "Open Orbe", "Abrir Orbe", "Orbeを開く", "Orbe 열기", "打开 Orbe"];
     confirm_quit, "setting": ["Confirmar ao sair", "Confirm on quit", "Confirmar al salir", "終了時に確認", "종료 시 확인", "退出时确认"];
     confirm_quit_desc, "context": ["Perguntar antes de sair.", "Ask before quitting.", "Preguntar antes de salir.", "終了前に確認する。", "종료하기 전에 묻기.", "退出前询问。"];
     clock, "setting": ["Relógio", "Clock", "Reloj", "時計", "시계", "时钟"];

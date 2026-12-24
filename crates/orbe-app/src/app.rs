@@ -39,6 +39,7 @@ use crate::sys::{self, Local};
 use crate::theme::{self, Theme};
 use crate::times::FrameTimes;
 use crate::titlebar;
+use crate::tray;
 use crate::ui::{Hit, Layer};
 use crate::update::Updates;
 use crate::volume::{self, Arrow, Channel};
@@ -360,6 +361,11 @@ fn rescan_messages(known: &[LauncherId]) -> Vec<String> {
         out = vec![msg::finding_launchers().into()];
     }
     out
+}
+
+/// O alvo de cada escolha de fechar, na configuracao inicial.
+pub fn closing_key(tray: bool) -> &'static str {
+    if tray { "cl:tray" } else { "cl:quit" }
 }
 
 pub fn launcher_key(id: LauncherId) -> &'static str {
@@ -1588,6 +1594,10 @@ impl App {
                 .setup
                 .as_ref()
                 .map_or(self.settings.avatar, |s| s.avatar),
+            closing: self
+                .setup
+                .as_ref()
+                .map_or(self.settings.close_to_tray, |s| s.close_to_tray),
             hero: self.hero.as_deref(),
             recent: library::recent(&self.entries, 8).len(),
             keys: self.shows_keys(),
@@ -1690,6 +1700,7 @@ impl App {
                 | Action::PickLang(_)
                 | Action::Pick(_)
                 | Action::PickMode(_)
+                | Action::PickClosing(_)
                 | Action::PickAvatar(_)
                 | Action::ResetSettings
                 | Action::ToggleMute
@@ -2535,8 +2546,47 @@ impl App {
         self.show_toast(msg::settings_restored().into());
     }
 
-    /// Pediram para fechar a janela. Com "Confirmar ao sair" abre a pergunta do
-    /// "Sair" e a janela fica; devolve se pode fechar ja.
+    /// Fechar a janela esconde-a na bandeja? Na primeira configuracao a escolha
+    /// ainda nao esta gravada; com uma janela do Windows aberta, escondida a
+    /// nossa, essa ficava sozinha.
+    pub(crate) fn keeps_in_tray(&self) -> bool {
+        self.settings.close_to_tray
+            && !self.picking
+            && !self.setup.as_ref().is_some_and(|s| !s.replay)
+    }
+
+    /// Para a bandeja: calada, sem entrada e sem desenhar; o tempo de jogo conta.
+    fn hide_in_tray(&mut self) {
+        let Some(hwnd) = self.hwnd else { return };
+        self.release();
+        oscursor::release();
+        // O X nao pode voltar aceso.
+        titlebar::let_go();
+        if tray::close_to(hwnd) {
+            self.visible = false;
+            self.sync_audio();
+            self.sync_pad();
+        } else {
+            sys::minimize(hwnd);
+        }
+    }
+
+    pub fn tray_event(&mut self, event: tray::Event, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            tray::Event::Quit => cx.quit(),
+            tray::Event::Shown => {
+                self.visible = !self.hwnd.is_some_and(sys::minimized);
+                self.active = window.is_window_active();
+                self.window_changed(window);
+                self.focus_window(window, cx);
+                self.start_heartbeat(window, cx);
+                cx.notify();
+            }
+        }
+    }
+
+    /// Pediram para fechar a janela: vai para a bandeja ou, com "Confirmar ao
+    /// sair", abre a pergunta do "Sair" e fica. Devolve se pode fechar ja.
     pub fn close_requested(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         match self.band.as_ref().map(|b| &b.kind) {
             // A meio da troca do programa a janela fica: fecha-se sozinha.
@@ -2546,9 +2596,19 @@ impl App {
             _ => {}
         }
         let asking = matches!(self.dialog, Some(Dialog::Quit));
-        let decision = titlebar::on_close(self.settings.confirm_quit, asking);
-        if decision == titlebar::Close::Now {
-            return true;
+        let decision = titlebar::on_close(self.keeps_in_tray(), self.settings.confirm_quit, asking);
+        match decision {
+            titlebar::Close::Now => return true,
+            titlebar::Close::Tray => {
+                // A pergunta do "Sair" nao fica a espera de quem escolheu fechar.
+                if asking {
+                    self.close_dialog();
+                }
+                self.hide_in_tray();
+                cx.notify();
+                return false;
+            }
+            titlebar::Close::Ask | titlebar::Close::Wait => {}
         }
         if decision == titlebar::Close::Ask {
             self.settle();
@@ -2744,8 +2804,8 @@ impl App {
                 if s.library.is_some() {
                     s.step = Step::Launchers;
                 } else {
-                    s.step = Step::Theme;
-                    self.focus = format!("th:{}", self.settings.tint.id());
+                    s.step = Step::Closing;
+                    self.focus = closing_key(s.close_to_tray).into();
                 }
                 let motion = self.motion();
                 self.intro.turn(motion, -1.0, Step::Scan.index());
@@ -2915,6 +2975,10 @@ impl App {
         let (Some(what), Some(hwnd)) = (self.window_do.take(), sys::hwnd(window)) else {
             return;
         };
+        // Quem a mandou para a bandeja foi o utilizador: o jogo nao mexe nela.
+        if tray::hidden() {
+            return;
+        }
         match what {
             WindowDo::Minimize => sys::minimize(hwnd),
             WindowDo::Restore => {
@@ -3155,6 +3219,15 @@ impl App {
                 self.run(Action::SetupNext, window, cx)
             }
             Action::PickMode(mode) => self.pick_mode(mode),
+            Action::PickClosing(tray) => match &mut self.setup {
+                // Confirmar o que ja esta escolhido avanca.
+                Some(s) if s.close_to_tray == tray => self.run(Action::SetupNext, window, cx),
+                Some(s) => {
+                    s.close_to_tray = tray;
+                    self.sfx(Sfx::Toggle);
+                }
+                None => {}
+            },
             Action::PickAvatar(avatar) => match &mut self.setup {
                 // Confirmar o que ja esta escolhido avanca.
                 Some(s) if s.avatar == avatar => self.run(Action::SetupNext, window, cx),
@@ -3415,7 +3488,7 @@ impl App {
 
     /* ---------- configuracao inicial ---------- */
 
-    fn setup_replay(&mut self) {
+    pub(crate) fn setup_replay(&mut self) {
         self.release();
         let mut s = Setup::new(&self.settings, true);
         s.scroll = self.scroll;
@@ -3431,7 +3504,7 @@ impl App {
     }
 
     /// Passa ao passo seguinte. A procura (`Step::Scan`) e lancada por quem chama.
-    fn setup_next(&mut self) {
+    pub(crate) fn setup_next(&mut self) {
         let motion = self.motion();
         let Some(s) = &mut self.setup else { return };
         let from = s.step;
@@ -3463,6 +3536,7 @@ impl App {
             Step::Name => self.focus = "field".into(),
             Step::Avatar => self.focus = format!("av:{}", s.avatar.id()),
             Step::Theme => self.focus = format!("th:{}", self.settings.tint.id()),
+            Step::Closing => self.focus = closing_key(s.close_to_tray).into(),
             Step::Scan | Step::Launchers => self.refocus(),
         }
     }

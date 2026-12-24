@@ -3576,7 +3576,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "orbe-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-channel",
  "embed-resource",
@@ -3595,7 +3595,7 @@ dependencies = [
 
 [[package]]
 name = "orbe-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "crc32fast",
  "miniz_oxide 0.9.1",

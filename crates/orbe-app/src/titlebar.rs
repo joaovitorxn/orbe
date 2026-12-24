@@ -198,6 +198,12 @@ pub fn set_strip(px: f32) {
     STRIP.store(px.round().max(0.0) as u32, Relaxed);
 }
 
+/// Nenhum botao debaixo do rato nem carregado.
+pub fn let_go() {
+    set(&HOVER, None);
+    set(&PRESSED, None);
+}
+
 pub fn hovered() -> Option<Button> {
     Button::from_code(HOVER.load(Relaxed).into())
 }
@@ -455,17 +461,21 @@ pub unsafe fn message(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Close {
     Now,
+    /// Esconder na bandeja: o programa continua.
+    Tray,
     /// Abrir a pergunta do "Sair".
     Ask,
     /// A pergunta ja esta a vista: a janela fica a espera da resposta.
     Wait,
 }
 
-pub fn on_close(confirm: bool, asking: bool) -> Close {
-    match (confirm, asking) {
-        (false, _) => Close::Now,
-        (true, false) => Close::Ask,
-        (true, true) => Close::Wait,
+/// `tray` manda em tudo: ir para a bandeja nao se confirma.
+pub fn on_close(tray: bool, confirm: bool, asking: bool) -> Close {
+    match (tray, confirm, asking) {
+        (true, _, _) => Close::Tray,
+        (false, false, _) => Close::Now,
+        (false, true, false) => Close::Ask,
+        (false, true, true) => Close::Wait,
     }
 }
 
@@ -700,9 +710,19 @@ mod tests {
 
     #[test]
     fn closing_asks_only_when_the_setting_says_so() {
-        assert_eq!(on_close(false, false), Close::Now);
-        assert_eq!(on_close(true, false), Close::Ask);
-        assert_eq!(on_close(true, true), Close::Wait);
+        assert_eq!(on_close(false, false, false), Close::Now);
+        assert_eq!(on_close(false, false, true), Close::Now);
+        assert_eq!(on_close(false, true, false), Close::Ask);
+        assert_eq!(on_close(false, true, true), Close::Wait);
+    }
+
+    #[test]
+    fn closing_to_the_tray_never_asks() {
+        for confirm in [false, true] {
+            for asking in [false, true] {
+                assert_eq!(on_close(true, confirm, asking), Close::Tray);
+            }
+        }
     }
 
     #[test]

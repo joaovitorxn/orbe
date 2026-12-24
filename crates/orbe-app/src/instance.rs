@@ -11,7 +11,7 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetPropW, RemovePropW, SetPropW};
 
-use crate::sys;
+use crate::{sys, tray};
 
 pub const NAME: &str = "Orbe.Instancia";
 
@@ -96,7 +96,12 @@ pub fn claim(name: &str, activate: bool) -> Claim {
         // A primeira pode ainda estar a criar a janela.
         for _ in 0..50 {
             if let Some(hwnd) = find(&guard.name) {
-                sys::restore(hwnd, true);
+                // Na bandeja esta escondida, e nao so minimizada.
+                if tray::is_marked(hwnd) {
+                    tray::wake(hwnd);
+                } else {
+                    sys::restore(hwnd, true);
+                }
                 break;
             }
             std::thread::sleep(Duration::from_millis(100));

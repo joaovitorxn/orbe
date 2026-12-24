@@ -74,6 +74,9 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             CURSOR.store(0, Relaxed);
             destroy(take(std::array::from_fn(|_| 0)));
         }
+        if let Some(done) = crate::tray::message(hwnd, msg, wp, lp) {
+            return done;
+        }
         let original: WNDPROC = std::mem::transmute(ORIGINAL.load(Relaxed));
         let pass = || CallWindowProcW(original, hwnd, msg, wp, lp);
         if let Some(done) = titlebar::message(hwnd, msg, wp, lp, FORCED.load(Relaxed), pass) {

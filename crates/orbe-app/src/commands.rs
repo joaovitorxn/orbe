@@ -31,6 +31,8 @@ pub struct Ctx<'a> {
     pub tint: Tint,
     pub mode: Mode,
     pub avatar: Avatar,
+    /// Na configuracao, a escolha de fechar para a bandeja.
+    pub closing: bool,
     pub hero: Option<&'a str>,
     /// Quantos jogos recentes ha (a faixa mostra dois de cada vez).
     pub recent: usize,
@@ -266,6 +268,8 @@ fn word(c: &Ctx) -> Option<&'static str> {
         },
         Action::PickMode(m) if *m == c.mode => msg::advance(),
         Action::PickMode(_) => msg::select(),
+        Action::PickClosing(tray) if *tray == c.closing => msg::advance(),
+        Action::PickClosing(_) => msg::select(),
         Action::PickAvatar(a) if *a == c.avatar => match c.setup {
             Some(_) => msg::advance(),
             None => return None,
@@ -471,6 +475,7 @@ mod tests {
             tint: Tint::default(),
             mode: Mode::default(),
             avatar: Avatar::default(),
+            closing: true,
             hero: Some("hades"),
             label: None,
             commit: None,

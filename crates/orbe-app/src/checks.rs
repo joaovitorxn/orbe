@@ -189,6 +189,7 @@ fn places() -> Vec<Place> {
         Step::Name,
         Step::Avatar,
         Step::Theme,
+        Step::Closing,
         Step::Launchers,
     ];
     all.extend(steps.map(Place::Setup));
@@ -975,4 +976,95 @@ fn nothing_is_looked_for_on_its_own_without_the_settings() {
     assert!(app.wants_check());
     app.settings.check_updates = false;
     assert!(!app.wants_check());
+}
+
+/// Avanca a configuracao ate ao passo pedido.
+fn walk(app: &mut App, to: Step) {
+    for _ in Step::ALL {
+        if app.setup.as_ref().is_some_and(|s| s.step == to) {
+            return;
+        }
+        app.setup_next();
+    }
+    panic!("nao se chegou a {to:?}");
+}
+
+fn step_of(app: &App) -> Option<Step> {
+    app.setup.as_ref().map(|s| s.step)
+}
+
+#[test]
+fn the_closing_step_comes_between_theme_and_scan_and_cancel_keeps_nothing() {
+    let mut app = program(0);
+    app.settings.close_to_tray = false;
+    app.setup_replay();
+    walk(&mut app, Step::Theme);
+    app.setup_next();
+    assert_eq!(step_of(&app), Some(Step::Closing));
+    assert_eq!(app.focus, "cl:quit");
+    let shot = render(&mut app, AREAS[0]);
+    assert_eq!(shot.meta.default_key.as_deref(), Some("cl:quit"));
+    let selected = |app: &App, key: &str| app.hits.iter().any(|h| h.key == key && h.selected);
+    assert!(selected(&app, "cl:quit") && !selected(&app, "cl:tray"));
+    // Com setas passa-se de uma para a outra.
+    app.move_focus(Dir::Left);
+    assert_eq!(app.focus, "cl:tray");
+    app.move_focus(Dir::Right);
+    assert_eq!(app.focus, "cl:quit");
+
+    app.setup.as_mut().unwrap().close_to_tray = true;
+    app.back();
+    assert_eq!(step_of(&app), Some(Step::Theme));
+    app.setup_next();
+    // A escolha do rascunho fica ao voltar atras.
+    assert_eq!(app.focus, "cl:tray");
+    app.setup_next();
+    assert_eq!(step_of(&app), Some(Step::Scan));
+    walk_back(&mut app);
+    assert!(app.setup.is_none());
+    assert!(!app.settings.close_to_tray);
+}
+
+/// "Voltar" ate sair de uma repeticao.
+fn walk_back(app: &mut App) {
+    if let Some(s) = &mut app.setup
+        && s.step == Step::Scan
+    {
+        s.step = Step::Closing;
+    }
+    for _ in Step::ALL {
+        app.back();
+    }
+}
+
+#[test]
+fn with_launchers_already_read_the_closing_step_leads_to_them_and_the_end_saves() {
+    let mut app = program(0);
+    app.setup_replay();
+    app.setup.as_mut().unwrap().library = Some(app.source.scan());
+    walk(&mut app, Step::Closing);
+    app.setup_next();
+    assert_eq!(step_of(&app), Some(Step::Launchers));
+    app.back();
+    assert_eq!(step_of(&app), Some(Step::Closing));
+    app.setup.as_mut().unwrap().close_to_tray = false;
+    walk(&mut app, Step::Launchers);
+    assert!(app.settings.close_to_tray);
+    app.setup_next();
+    assert!(app.setup.is_none());
+    assert!(!app.settings.close_to_tray);
+    assert_eq!(app.persist.setting("close_to_tray").as_deref(), Some("0"));
+}
+
+#[test]
+fn the_first_setup_closes_as_before_and_a_replay_follows_the_setting() {
+    let mut app = program(0);
+    assert!(app.keeps_in_tray());
+    app.setup = Some(Setup::new(&app.settings, false));
+    assert!(!app.keeps_in_tray());
+    app.setup = Some(Setup::new(&app.settings, true));
+    assert!(app.keeps_in_tray());
+    app.setup = None;
+    app.settings.close_to_tray = false;
+    assert!(!app.keeps_in_tray());
 }

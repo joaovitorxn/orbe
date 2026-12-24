@@ -160,6 +160,8 @@ pub struct Settings {
     pub start: StartAt,
     pub on_launch: OnLaunch,
     pub on_exit: OnExit,
+    /// Fechar a janela deixa o Orbe na bandeja do Windows.
+    pub close_to_tray: bool,
     pub confirm_quit: bool,
     pub clock: Clock,
     /// Sem isto o Orbe so usa a rede quando se pede.
@@ -206,6 +208,7 @@ impl Default for Settings {
             start: StartAt::default(),
             on_launch: OnLaunch::default(),
             on_exit: OnExit::default(),
+            close_to_tray: true,
             confirm_quit: true,
             check_updates: true,
             clock: Clock::default(),
@@ -276,6 +279,7 @@ impl Settings {
             start: pick!(StartAt, "start"),
             on_launch: pick!(OnLaunch, "on_launch"),
             on_exit: pick!(OnExit, "on_exit"),
+            close_to_tray: flag("close_to_tray", d.close_to_tray),
             confirm_quit: flag("confirm_quit", d.confirm_quit),
             clock: pick!(Clock, "clock"),
             check_updates: flag("check_updates", d.check_updates),
@@ -321,6 +325,7 @@ impl Settings {
             ("start", s(self.start.id())),
             ("on_launch", s(self.on_launch.id())),
             ("on_exit", s(self.on_exit.id())),
+            ("close_to_tray", b(self.close_to_tray)),
             ("confirm_quit", b(self.confirm_quit)),
             ("clock", s(self.clock.id())),
             ("check_updates", b(self.check_updates)),
@@ -425,6 +430,7 @@ impl Settings {
             Setting::StartAt => self.start = self.start.step(d),
             Setting::OnLaunch => self.on_launch = self.on_launch.step(d),
             Setting::OnExit => self.on_exit = self.on_exit.step(d),
+            Setting::CloseToTray => self.close_to_tray = !self.close_to_tray,
             Setting::ConfirmQuit => self.confirm_quit = !self.confirm_quit,
             Setting::CheckUpdates => self.check_updates = !self.check_updates,
             Setting::Clock => self.clock = self.clock.step(d),
@@ -465,6 +471,7 @@ pub enum Setting {
     StartAt,
     OnLaunch,
     OnExit,
+    CloseToTray,
     ConfirmQuit,
     Clock,
     CheckUpdates,
@@ -513,6 +520,7 @@ impl Setting {
             Setting::StartAt => (msg::start_at(), msg::start_at_desc()),
             Setting::OnLaunch => (msg::on_launch(), msg::on_launch_desc()),
             Setting::OnExit => (msg::on_exit(), msg::on_exit_desc()),
+            Setting::CloseToTray => (msg::close_to_tray(), msg::close_to_tray_desc()),
             Setting::ConfirmQuit => (msg::confirm_quit(), msg::confirm_quit_desc()),
             Setting::Clock => (msg::clock(), msg::clock_desc()),
             Setting::CheckUpdates => (msg::check_updates(), msg::check_updates_desc()),
@@ -618,6 +626,7 @@ pub fn rows(section: Section) -> &'static [Row] {
             Set(S::OnLaunch),
             Set(S::OnExit),
             Head(Group::Program),
+            Set(S::CloseToTray),
             Set(S::ConfirmQuit),
             Set(S::Clock),
             Set(S::CheckUpdates),
@@ -675,6 +684,25 @@ mod tests {
 
     fn from(map: &HashMap<&str, String>) -> Settings {
         Settings::load(|k| map.get(k).cloned())
+    }
+
+    #[test]
+    fn closing_to_the_tray_is_on_until_turned_off() {
+        let mut map = HashMap::new();
+        assert!(from(&map).close_to_tray);
+        let mut s = Settings::default();
+        s.step(Setting::CloseToTray, 1, true, &[]);
+        assert!(!s.close_to_tray);
+        map.extend(s.entries());
+        assert_eq!(map["close_to_tray"], "0");
+        assert!(!from(&map).close_to_tray);
+        assert!(s.reset().close_to_tray);
+        let geral = rows(Section::Geral);
+        let at = |x| geral.iter().position(|&r| r == Row::Set(x));
+        assert_eq!(
+            at(Setting::CloseToTray).map(|i| i + 1),
+            at(Setting::ConfirmQuit)
+        );
     }
 
     #[test]

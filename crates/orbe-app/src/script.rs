@@ -4,7 +4,7 @@
 //! wait MS | key NOME [shift|ctrl] | type TEXTO | pad DIRECAO-OU-BOTAO | hover X Y | click X Y
 //! down X Y | drag X Y | up | wheel X Y DY | system dark|light | where
 //! set CHAVE VALOR |
-//! strip PREFIXO N MS | slowscan MS | scroll DY | cursorinfo FICHEIRO | size W H (pixeis fisicos) | shot FICHEIRO | report FICHEIRO | blur | minimize
+//! strip PREFIXO N MS | slowscan MS | scroll DY | cursorinfo FICHEIRO | size W H (pixeis fisicos) | shot FICHEIRO | report FICHEIRO | blur | minimize | close | tray open|quit
 //! startup FICHEIRO | state | focus CHAVE | quit
 
 use std::path::PathBuf;
@@ -20,6 +20,7 @@ use crate::oscursor;
 use crate::pad::{PadEvent, PadInfo, PadKind, PadMsg};
 use crate::settings::Settings;
 use crate::sys;
+use crate::tray;
 
 fn pad(name: &str) -> Option<PadEvent> {
     Some(match name {
@@ -249,6 +250,17 @@ fn step(app: &mut App, line: &str, window: &mut Window, cx: &mut Context<App>) {
             app.active = false;
         }
         "minimize" => window.minimize_window(),
+        // O X, o Alt+F4 e o "Fechar" do menu acabam todos neste pedido.
+        "close" => {
+            if app.close_requested(window, cx) {
+                cx.quit();
+            }
+        }
+        "tray" => match app.hwnd {
+            Some(hwnd) if rest == "open" => tray::pretend(hwnd, false),
+            Some(hwnd) if rest == "quit" => tray::pretend(hwnd, true),
+            _ => println!("bandeja={} visivel={}", tray::hidden(), app.visible),
+        },
         "startup" => {
             if let Err(e) = std::fs::write(
                 rest,
@@ -343,6 +355,12 @@ pub fn run(path: PathBuf, window: &mut Window, cx: &mut Context<App>) {
                 break;
             }
         }
+        // Um roteiro nunca deixa a janela presa na bandeja.
+        let _ = this.update(cx, |app, _| {
+            if let Some(hwnd) = app.hwnd {
+                tray::show_quietly(hwnd);
+            }
+        });
     })
     .detach();
 }

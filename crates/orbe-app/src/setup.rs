@@ -47,16 +47,19 @@ pub enum Step {
     Name,
     Avatar,
     Theme,
+    /// O que faz fechar a janela.
+    Closing,
     Scan,
     Launchers,
 }
 
 impl Step {
-    pub const ALL: [Step; 6] = [
+    pub const ALL: [Step; 7] = [
         Step::Language,
         Step::Name,
         Step::Avatar,
         Step::Theme,
+        Step::Closing,
         Step::Scan,
         Step::Launchers,
     ];
@@ -72,8 +75,9 @@ impl Step {
             Step::Language => Some(Step::Name),
             Step::Name => Some(Step::Avatar),
             Step::Avatar => Some(Step::Theme),
-            Step::Theme if scanned => Some(Step::Launchers),
-            Step::Theme => Some(Step::Scan),
+            Step::Theme => Some(Step::Closing),
+            Step::Closing if scanned => Some(Step::Launchers),
+            Step::Closing => Some(Step::Scan),
             Step::Scan | Step::Launchers => None,
         }
     }
@@ -85,7 +89,8 @@ impl Step {
             Step::Name => Some(Step::Language),
             Step::Avatar => Some(Step::Name),
             Step::Theme => Some(Step::Avatar),
-            Step::Scan | Step::Launchers => Some(Step::Theme),
+            Step::Closing => Some(Step::Theme),
+            Step::Scan | Step::Launchers => Some(Step::Closing),
         }
     }
 }
@@ -95,6 +100,8 @@ pub struct Setup {
     pub step: Step,
     pub name: String,
     pub avatar: Avatar,
+    /// Fechar a janela: ficar na bandeja ou sair.
+    pub close_to_tray: bool,
     pub off: Vec<LauncherId>,
     pub library: Option<Library>,
     /// Aberta pelos ajustes: pode cancelar-se.
@@ -124,6 +131,7 @@ impl Setup {
                 String::new()
             },
             avatar: settings.avatar,
+            close_to_tray: settings.close_to_tray,
             off: settings.off.clone(),
             library: None,
             replay,
@@ -178,6 +186,7 @@ impl Setup {
             name.chars().take(crate::osk::LIMIT).collect()
         };
         settings.avatar = self.avatar;
+        settings.close_to_tray = self.close_to_tray;
         settings.off = self.off.clone();
     }
 }
@@ -222,17 +231,20 @@ mod tests {
         assert_eq!(Step::Language.next(false), Some(Step::Name));
         assert_eq!(Step::Language.prev(), None);
         let mut s = Step::Name;
-        for want in [Step::Avatar, Step::Theme, Step::Scan] {
+        for want in [Step::Avatar, Step::Theme, Step::Closing, Step::Scan] {
             s = s.next(false).unwrap();
             assert_eq!(s, want);
         }
-        assert_eq!(Step::Theme.next(true), Some(Step::Launchers));
+        assert_eq!(Step::Theme.next(true), Some(Step::Closing));
+        assert_eq!(Step::Closing.next(true), Some(Step::Launchers));
         assert_eq!(Step::Launchers.next(true), None);
-        assert_eq!(Step::Launchers.prev(), Some(Step::Theme));
+        assert_eq!(Step::Launchers.prev(), Some(Step::Closing));
+        assert_eq!(Step::Scan.prev(), Some(Step::Closing));
+        assert_eq!(Step::Closing.prev(), Some(Step::Theme));
         assert_eq!(Step::Theme.prev(), Some(Step::Avatar));
         assert_eq!(Step::Avatar.prev(), Some(Step::Name));
         assert_eq!(Step::Name.prev(), Some(Step::Language));
-        assert_eq!(Step::ALL.map(Step::index), [0, 1, 2, 3, 4, 5]);
+        assert_eq!(Step::ALL.map(Step::index), [0, 1, 2, 3, 4, 5, 6]);
     }
 
     #[test]
@@ -249,6 +261,24 @@ mod tests {
         assert_eq!((kept.tint, kept.mode), (Tint::Dusk, Mode::Dark));
         draft.restore(&mut settings);
         assert_eq!((settings.tint, settings.mode), (Tint::Lagoon, Mode::Auto));
+    }
+
+    #[test]
+    fn the_closing_choice_starts_at_the_current_one_and_waits_for_the_end() {
+        assert!(Setup::new(&Settings::default(), false).close_to_tray);
+        let settings = Settings {
+            close_to_tray: false,
+            ..Settings::default()
+        };
+        let mut draft = Setup::new(&settings, true);
+        assert!(!draft.close_to_tray);
+        draft.close_to_tray = true;
+        let mut cancelled = settings.clone();
+        draft.restore(&mut cancelled);
+        assert!(!cancelled.close_to_tray);
+        let mut kept = settings.clone();
+        draft.apply(&mut kept);
+        assert!(kept.close_to_tray);
     }
 
     #[test]

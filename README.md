@@ -31,6 +31,7 @@ Current state:
 - Opens each game through its launcher or directly from the executable.
 - Counts play time by watching running processes. For Steam, it also reads the hours Steam itself records.
 - Keyboard, mouse and controller, with an on-screen keyboard.
+- Closing the window keeps Orbe in the Windows notification area (tray), muted; click the icon to bring it back, or right-click to quit. This can be turned off in Settings > General or in the first-run setup.
 - Eight colour themes, in light, dark or following Windows.
 - Six languages: Portuguese (Brazil), English, Spanish, Japanese, Korean and Simplified Chinese.
 - Sounds and music, full screen, interface scale and an option to start with Windows.

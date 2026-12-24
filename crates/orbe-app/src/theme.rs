@@ -1,6 +1,7 @@
 //! Todas as cores da interface, por papel. Os dois modos partem do Aço (claro e
 //! escuro); os outros temas rodam o tom e mantem a luminancia, por isso o
-//! contraste do texto e o mesmo em todos.
+//! contraste do texto e o mesmo em todos. A cor do que esta escolhido e de cada
+//! tema (`Look::chosen`), e com ela os interruptores, deslizantes e progresso.
 
 use gpui::Rgba;
 
@@ -306,9 +307,9 @@ struct Look {
     deep: f32,
     /// Tom dos cabecalhos e do foco das abas.
     head: f32,
-    /// Desvio do verde da aba selecionada.
-    lime: f32,
-    accent: u32,
+    /// Cor do que esta escolhido (o meio do gradiente da aba) e das pecas cheias;
+    /// o Aço fica com o verde na aba e o azul nas pecas.
+    chosen: u32,
     bg_light: [u32; 4],
     bg_dark: [u32; 4],
     ramp: Option<[u32; 3]>,
@@ -322,8 +323,7 @@ fn look(tint: Tint) -> Option<Look> {
             sat: 0.6,
             deep: 1.05,
             head: 215.0,
-            lime: 0.0,
-            accent: 0xcfe6fa,
+            chosen: 0xd0c4ff,
             bg_light: [0x4c6690, 0xa4b2c6, 0x718aae, 0x425c85],
             bg_dark: [0x222c40, 0x3d4a63, 0x2d384f, 0x181f30],
             ramp: Some([0x2c3d68, 0x7a91b8, 0xe6eef8]),
@@ -333,8 +333,7 @@ fn look(tint: Tint) -> Option<Look> {
             sat: 1.12,
             deep: 0.72,
             head: 222.0,
-            lime: 4.0,
-            accent: 0x7fd4ea,
+            chosen: 0x7cecf0,
             bg_light: [0x22366a, 0x5d789f, 0x3c5788, 0x1b2d5a],
             bg_dark: [0x0a1129, 0x18284b, 0x121d3b, 0x070c1e],
             ramp: Some([0x040b2a, 0x183a74, 0x8cc0dc]),
@@ -344,8 +343,7 @@ fn look(tint: Tint) -> Option<Look> {
             sat: 1.12,
             deep: 1.0,
             head: 207.0,
-            lime: 10.0,
-            accent: 0x8cf2e2,
+            chosen: 0xf2b0ff,
             bg_light: [0x2440a8, 0x4f8ac6, 0x3a9cb4, 0x1c4488],
             bg_dark: [0x0e1954, 0x1b4474, 0x164e5c, 0x0a1a3e],
             ramp: None,
@@ -355,8 +353,7 @@ fn look(tint: Tint) -> Option<Look> {
             sat: 0.78,
             deep: 1.0,
             head: 182.0,
-            lime: -10.0,
-            accent: 0x9cf0d8,
+            chosen: 0xffb9ab,
             bg_light: [0x2b6270, 0x84abb0, 0x4c858e, 0x22505e],
             bg_dark: [0x0e2a33, 0x1f4a52, 0x17383f, 0x091c24],
             ramp: Some([0x083444, 0x2a878c, 0xcaf0e6]),
@@ -366,8 +363,7 @@ fn look(tint: Tint) -> Option<Look> {
             sat: 0.54,
             deep: 1.0,
             head: 262.0,
-            lime: -6.0,
-            accent: 0xd5c8f2,
+            chosen: 0xffec80,
             bg_light: [0x4c4a7a, 0x9894b2, 0x6a6792, 0x3e3c68],
             bg_dark: [0x1d1b33, 0x363254, 0x29263f, 0x141226],
             ramp: Some([0x1e1b46, 0x66619a, 0xded8ee]),
@@ -377,8 +373,7 @@ fn look(tint: Tint) -> Option<Look> {
             sat: 0.09,
             deep: 0.95,
             head: 218.0,
-            lime: 0.0,
-            accent: 0xdbe4f0,
+            chosen: 0x9cd8ff,
             bg_light: [0x555c67, 0xa6abb4, 0x777e89, 0x464c57],
             bg_dark: [0x181b20, 0x2d323b, 0x222630, 0x101216],
             ramp: Some([0x191c22, 0x666d79, 0xe4e8ee]),
@@ -388,8 +383,7 @@ fn look(tint: Tint) -> Option<Look> {
             sat: 0.56,
             deep: 0.95,
             head: 322.0,
-            lime: -4.0,
-            accent: 0xf4c2cf,
+            chosen: 0xffb0c4,
             bg_light: [0x525f86, 0xb09aa8, 0x877590, 0x414c74],
             bg_dark: [0x1a2038, 0x46384a, 0x2e2942, 0x131a2e],
             ramp: Some([0x252c56, 0x86698a, 0xf2d6d8]),
@@ -459,16 +453,21 @@ fn repaint(c: Rgba, hue: f32, sat: f32, factor: f32) -> Rgba {
     let target = if y < 0.2 { y * factor } else { y };
     let h = hue + (h - 220.0) * 0.35;
     let s = (s * sat).min(1.0);
+    at_luminance(h, s, target, c.a)
+}
+
+/// A cor com este tom e saturacao que tem a luminancia `y`.
+fn at_luminance(h: f32, s: f32, y: f32, a: f32) -> Rgba {
     let (mut lo, mut hi) = (0.0f32, 1.0f32);
     for _ in 0..24 {
         let mid = (lo + hi) / 2.0;
-        if luminance(from_hsl(h, s, mid, 1.0)) < target {
+        if luminance(from_hsl(h, s, mid, 1.0)) < y {
             lo = mid;
         } else {
             hi = mid;
         }
     }
-    from_hsl(h, s, (lo + hi) / 2.0, c.a)
+    from_hsl(h, s, (lo + hi) / 2.0, a)
 }
 
 impl Theme {
@@ -485,40 +484,27 @@ impl Theme {
         t.wedge = head(base.wedge);
         t.pick = head(base.pick);
 
-        // O verde da aba selecionada desloca-se pouco e continua verde.
-        let lime = |c: Rgba| {
-            let (h, s, l) = to_hsl(c);
-            let s = if tint == Tint::Graphite {
-                s * 0.8
-            } else {
-                s * 0.92
-            };
-            from_hsl(h + look.lime, s, l, c.a)
+        // O escolhido tem cor propria; no escuro fica um pouco mais baixo.
+        let chosen = rgb(look.chosen);
+        let (h, s, _) = to_hsl(chosen);
+        let y = luminance(chosen) * if is_dark { 0.85 } else { 1.0 };
+        let middle = at_luminance(h, s, y, 1.0);
+        t.tab_sel = [
+            Rgba::mix(middle, white(), 0.6),
+            middle,
+            at_luminance(h, s, y * 0.76, 1.0),
+        ];
+        t.tab_sel_text = at_luminance(h, 0.7, 0.03, 1.0);
+        t.tab_sel_glow = Rgba {
+            a: if is_dark { 0.32 } else { 0.55 },
+            ..middle
         };
-        let keep = |c: Rgba| {
-            // Mesma luminancia que no Aço, para o contraste nao mudar.
-            let (h, s, _) = to_hsl(lime(c));
-            let y = luminance(c);
-            let (mut lo, mut hi) = (0.0f32, 1.0f32);
-            for _ in 0..24 {
-                let mid = (lo + hi) / 2.0;
-                if luminance(from_hsl(h, s, mid, 1.0)) < y {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            from_hsl(h, s, lo, c.a)
-        };
-        t.tab_sel = base.tab_sel.map(keep);
-        t.tab_sel_text = keep(base.tab_sel_text);
-        t.tab_sel_glow = keep(base.tab_sel_glow);
 
         let stops = if is_dark { look.bg_dark } else { look.bg_light };
         t.bg = stops.map(rgb);
         t.ramp = look.ramp;
-        t.accent = rgb(look.accent);
-        t.progress = rgb(look.accent);
+        t.accent = middle;
+        t.progress = middle;
         t.login_base = t.bg[2];
         if tint == Tint::Aurora {
             t.wash = rgba(0x12c9a4, 0.17);
@@ -708,6 +694,66 @@ mod tests {
         assert_eq!(t.frame, rgb(0x17316a));
         assert_eq!(t.header, rgb(0x4e6997));
         assert!(t.ramp.is_none());
+    }
+
+    #[test]
+    fn steel_keeps_the_green_of_what_is_chosen() {
+        let light = [0xeefcd9, 0xd3fba6, 0xb4e97c].map(rgb);
+        let dark = [0xe0f2c8, 0xc2eb96, 0xa2d46e].map(rgb);
+        assert_eq!(Theme::get(Tint::Steel, false).tab_sel, light);
+        assert_eq!(Theme::get(Tint::Steel, true).tab_sel, dark);
+    }
+
+    /// Distancia em RGB, com os canais de 0 a 1.
+    fn distance(a: Rgba, b: Rgba) -> f32 {
+        ((a.r - b.r).powi(2) + (a.g - b.g).powi(2) + (a.b - b.b).powi(2)).sqrt()
+    }
+
+    #[test]
+    fn each_theme_has_its_own_chosen_colour() {
+        for is_dark in [false, true] {
+            let chosen = |tint| Theme::get(tint, is_dark).tab_sel[1];
+            for (i, &a) in Tint::ALL.iter().enumerate() {
+                for &b in &Tint::ALL[i + 1..] {
+                    let d = distance(chosen(a), chosen(b));
+                    assert!(d >= 0.09, "{a:?} {b:?} {is_dark}: {d:.3}");
+                }
+                if a != Tint::Steel {
+                    let hue = to_hsl(chosen(a)).0;
+                    assert!(!(75.0..=160.0).contains(&hue), "{a:?} e verde: {hue:.0}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn what_is_chosen_is_not_mistaken_for_the_focus() {
+        for &tint in Tint::ALL {
+            for is_dark in [false, true] {
+                let t = Theme::get(tint, is_dark);
+                let d = distance(t.tab_sel[1], rgb(0xffa42e));
+                assert!(d >= 0.25, "{tint:?} {is_dark}: {d:.3}");
+            }
+        }
+    }
+
+    #[test]
+    fn filled_parts_follow_the_chosen_colour_except_on_steel() {
+        for &tint in Tint::ALL {
+            for is_dark in [false, true] {
+                let t = Theme::get(tint, is_dark);
+                let (accent, progress) = match (tint, is_dark) {
+                    (Tint::Steel, false) => (rgb(0x9fe6ff), rgb(0xa8f5dc)),
+                    (Tint::Steel, true) => (rgb(0x8fd8f4), rgb(0x86dcc4)),
+                    _ => (t.tab_sel[1], t.tab_sel[1]),
+                };
+                assert_eq!(
+                    (t.accent, t.progress),
+                    (accent, progress),
+                    "{tint:?} {is_dark}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -37,7 +37,7 @@ fn brighter(mut s: Style) -> Style {
     s
 }
 
-/// A moldura verde do que esta escolhido (amostras, avatares, idiomas): o laranja
+/// A moldura, na cor do tema, do que esta escolhido (amostras, avatares, idiomas): o laranja
 /// fica so para o foco.
 pub fn select_ring(ui: &mut Ui, r: Rect, radius: f32) {
     let t = ui.theme;

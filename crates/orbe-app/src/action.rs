@@ -178,6 +178,8 @@ pub enum Action {
     Pick(Tint),
     /// Claro, escuro ou automatico, na configuracao inicial.
     PickMode(Mode),
+    /// Fechar fica na bandeja (ou sai), na configuracao inicial.
+    PickClosing(bool),
     PickAvatar(Avatar),
     /// O avatar do topo: ir a grelha nos ajustes.
     OpenAvatar,

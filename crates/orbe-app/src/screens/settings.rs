@@ -103,6 +103,7 @@ fn value(app: &App, setting: Setting) -> Value {
         Setting::StartAt => choice(s.start.label()),
         Setting::OnLaunch => choice(s.on_launch.label()),
         Setting::OnExit => choice(s.on_exit.label()),
+        Setting::CloseToTray => on(s.close_to_tray),
         Setting::ConfirmQuit => on(s.confirm_quit),
         Setting::Clock => choice(s.clock.label()),
         Setting::CheckUpdates => on(s.check_updates),
